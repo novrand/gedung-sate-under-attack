@@ -4,12 +4,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { SUN } from '/shared/map.js';
+import { MAP, SUN } from '/shared/map.js';
 import { makeSky, bakeClouds, SUNC } from './sky.js';
 import { setAniso } from './textures.js';
 import { lum } from './gfx.js';
 import { SU } from './fx.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+// Kawasan luas memakai dua peta bayangan: tajam di sekitar pemain, dan satu peta tetap untuk seluruh kawasan.
+// Matahari kedua tidak memberi cahaya; hanya peta bayangannya yang dibaca di luar jangkauan yang pertama.
+const WIDE = MAP.OPEN ? MAP.AREA : null;
+if (WIDE) {
+  const K = 'lights_fragment_begin', C = THREE.ShaderChunk, k0 = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]', a = C[K].indexOf(k0), b = C[K].indexOf(': 1.0;', a) + 6, sh = (i) => `getShadow( directionalShadowMap[ ${i} ], directionalLightShadows[ ${i} ].shadowMapSize, 1.0, directionalLightShadows[ ${i} ].shadowBias, directionalLightShadows[ ${i} ].shadowRadius, vDirectionalShadowCoord[ ${i} ] )`;
+  if (a < 0) throw new Error('Potongan shader bayangan three.js berubah; sesuaikan renderer.js');
+  C[K] = C[K].slice(0, a) + `
+    #if NUM_DIR_LIGHT_SHADOWS > 1
+      #if UNROLLED_LOOP_INDEX == 0
+      if ( directLight.visible && receiveShadow ) { vec3 sc = vDirectionalShadowCoord[ 0 ].xyz; vec2 se = min( sc.xy, 1.0 - sc.xy ); float sk = sc.z < 1.0 ? smoothstep( 0.0, 0.05, min( se.x, se.y ) ) : 0.0, s0 = 1.0, s1 = 1.0; if ( sk > 0.0 ) s0 = ${sh(0)}; if ( sk < 1.0 ) s1 = ${sh(1)}; directLight.color *= mix( s1, s0, sk ); }
+      #endif
+    #else
+    ` + C[K].slice(a, b) + '\n#endif' + C[K].slice(b);
+}
+const ND = 52; // setengah lebar peta bayangan dekat (m)
 
 // Bayangan kontak (AO) setengah resolusi dari peta kedalaman; juga menyediakan kedalaman untuk efek lembut.
 class AOPass extends Pass {
@@ -44,12 +60,24 @@ export class View {
     r.setPixelRatio(Math.min(devicePixelRatio, 2) * Math.min(1, q.px) * (devicePixelRatio > 1 && q.px > 1 ? 1 : 1)); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.8; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0xc6c2b6, 0.0015); this.cam = new THREE.PerspectiveCamera(74, 1, 0.05, 1600); this.cam.rotation.order = 'YXZ';
     bakeClouds(r, q.sky, q.skyN); this.sky = makeSky(); this.scene.add(this.sky);
-    const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.color.copy(SUNC); s.position.set(SUN[0] * 160, SUN[1] * 160, SUN[2] * 160 + 6); s.target.position.set(0, 0, 6); s.castShadow = true; s.shadow.mapSize.set(q.shadow, q.shadow); const c = s.shadow.camera; c.left = -88; c.right = 88; c.top = 80; c.bottom = -74; c.near = 20; c.far = 300; s.shadow.bias = -0.00035; s.shadow.normalBias = 0.05; s.shadow.radius = 1.6; this.scene.add(s, s.target);
+    const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.color.copy(SUNC); s.position.set(SUN[0] * 160, SUN[1] * 160, SUN[2] * 160 + 6); s.target.position.set(0, 0, 6); s.castShadow = true; s.shadow.mapSize.set(q.shadow, q.shadow); const c = s.shadow.camera; c.left = -88; c.right = 88; c.top = 80; c.bottom = -74; c.near = 20; c.far = 300; s.shadow.bias = -0.00035; s.shadow.normalBias = 0.05; s.shadow.radius = 1.6; this.scene.add(s, s.target); if (WIDE) this.wideShadow(q);
     const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene(); const sk = makeSky(); es.add(sk); const gr = new THREE.Mesh(new THREE.CircleGeometry(800, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6b6a5c })); gr.position.y = -6; es.add(gr); const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping; this.scene.environment = pm.fromScene(es, 0.02, 0.1, 1000).texture; this.scene.environmentIntensity = 0.85; r.toneMapping = tm; pm.dispose();
     this.amb = new THREE.HemisphereLight(0xbcd0e6, 0x6b6650, 1.1); this.scene.add(this.amb); // hanya untuk material tanpa GI (latar kota)
     this.vm = new THREE.Scene(); this.vmCam = new THREE.PerspectiveCamera(56, 1, 0.01, 10);
     if (q.post) { const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q.msaa, depthTexture: new THREE.DepthTexture(4, 4) }); this.fx = new THREE.Scene(); this.comp = new EffectComposer(r, rt); this.rs = this.comp.renderTarget2; this.rw = this.comp.renderTarget1; this.rw.depthTexture = null; this.rw.samples = Math.min(2, q.msaa); this.rp = new RenderPass(this.scene, this.cam); this.comp.addPass(this.rp); this.comp.addPass(new AOPass(this.cam, q.ao)); this.fp = new RenderPass(this.fx, this.cam); this.fp.clear = false; this.comp.addPass(this.fp); this.vp = new RenderPass(this.vm, this.vmCam); this.vp.clear = false; this.vp.clearDepth = true; this.comp.addPass(this.vp); this.comp.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.5, 1.0)); this.comp.addPass(this.grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uV: { value: 1 }, uSat: { value: 1 }, uHurt: { value: 0 }, uT: { value: 0 }, uW: { value: new THREE.Vector4(0, 0, 0, 0) }, uAsp: { value: 1 } }, vertexShader: 'varying vec2 vv; void main(){ vv=uv; gl_Position=vec4(position.xy,0.0,1.0); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform float uV,uSat,uHurt,uT,uAsp; uniform vec4 uW; varying vec2 vv; void main(){ vec2 v=vv; if(uW.w>0.0){ vec2 q=(v-uW.xy)*vec2(uAsp,1.0); float l=length(q), k=(l-uW.z)/(0.035+uW.z*0.16); v-=q/max(l,1e-4)*vec2(1.0/uAsp,1.0)*exp(-k*k)*uW.w; } vec2 d=v-0.5; float r=dot(d,d); vec2 o=d*r*0.006; vec3 c=vec3(texture2D(tDiffuse,v+o).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v-o).b);\n#ifdef TONE_MAPPING\nc=toneMapping(c);\n#endif\nc=clamp(linearToOutputTexel(vec4(c,1.0)).rgb,0.0,1.0); float l=dot(c,vec3(0.3,0.59,0.11)); c=mix(vec3(l),c,uSat*1.17); c=mix(c,c*c*(3.0-2.0*c),0.24); c*=mix(vec3(0.95,1.0,1.07),vec3(1.03,1.005,0.955),smoothstep(0.08,0.72,l)); c*=1.0-r*0.55*uV; c=mix(c,vec3(0.5,0.0,0.0),uHurt*smoothstep(0.12,0.5,r)); c+=(fract(sin(dot(v*vec2(1920.0,1080.0)+uT,vec2(12.9898,78.233)))*43758.5453)-0.5)*0.016; gl_FragColor=vec4(c,1.0); }' })); }
     this.n = 0; this.resize(); addEventListener('resize', () => this.resize());
+  }
+  // peta bayangan kedua: seluruh kawasan, dibuat sekali
+  wideShadow(q) {
+    const D = (this.sd = new THREE.Vector3(...SUN)), X = (this.sx = new THREE.Vector3(0, 1, 0).cross(D).normalize()), Y = (this.sy = D.clone().cross(X)), [x0, z0, x1, z1] = WIDE, e = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], mid = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    for (const x of [x0 - 12, x1 + 12]) for (const z of [z0 - 8, z1 + 4]) for (const y of [-2, 24]) { const p = new THREE.Vector3(x, y, z).sub(mid); [X, Y, D].forEach((v, i) => { const t = p.dot(v); e[i * 2] = Math.min(e[i * 2], t); e[i * 2 + 1] = Math.max(e[i * 2 + 1], t); }); }
+    const f = new THREE.DirectionalLight(0xffffff, 0), c = f.shadow.camera; f.position.copy(D).multiplyScalar(e[5] + 30).add(mid); f.target.position.copy(mid); f.castShadow = true; f.shadow.mapSize.set(q.shadow, q.shadow / 2); c.left = e[0]; c.right = e[1]; c.bottom = e[2]; c.top = e[3]; c.near = 5; c.far = e[5] - e[4] + 60; f.shadow.bias = -0.0009; f.shadow.normalBias = 0.12; f.shadow.radius = 1.3; f.shadow.autoUpdate = false; f.shadow.needsUpdate = true; this.scene.add(f, f.target);
+    if (q.every) { const n = this.sun.shadow.camera; n.left = n.bottom = -ND; n.right = n.top = ND; this.follow = true; }
+  }
+  // jendela bayangan dekat mengikuti kamera, digeser per titik peta supaya tepinya tidak bergetar
+  sunFollow(f) {
+    const c = this.cam.position, [x0, z0, x1, z1] = WIDE, p = (this.sp ||= new THREE.Vector3()), t = 2 * ND / this.q.shadow; p.set(Math.max(x0 + 30, Math.min(x1 - 30, c.x + f.x * 30)), 2, Math.max(z0 + 30, Math.min(z1 - 30, c.z + f.z * 30)));
+    const a = p.dot(this.sx), b = p.dot(this.sy); p.addScaledVector(this.sx, Math.round(a / t) * t - a).addScaledVector(this.sy, Math.round(b / t) * t - b); this.sun.target.position.copy(p); this.sun.position.copy(p).addScaledVector(this.sd, 160);
   }
   // mode ringan darurat: tanpa pascaproses dan rumput
   lite() { if (!this.comp) return false; this.comp = null; this.grade = null; for (const o of [...this.fx.children]) { if (o.material?.userData.soft) { o.material.defines = {}; o.material.depthTest = true; o.material.needsUpdate = true; } this.scene.add(o); } this.scene.traverse((o) => { if (o.userData.grass) o.visible = false; }); return true; }
@@ -59,5 +87,5 @@ export class View {
   setScale(k) { this.base ??= this.r.getPixelRatio(); this.r.setPixelRatio(this.base * k); this.resize(); }
   resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h); if (this.comp) { this.comp.setPixelRatio(this.r.getPixelRatio()); this.comp.setSize(w, h); } this.cam.aspect = this.vmCam.aspect = w / h; this.cam.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix(); }
   // material senjata tangan memakai cahaya sendiri di scene vm
-  render(showVM, dt = 0.016) { const q = this.q, c = this.cam.position, f = this.cam.getWorldDirection(this.tmp ||= new THREE.Vector3()); const L = 0.4 * lum(c.x, c.y, c.z) + 0.35 * lum(c.x + f.x * 5, c.y + f.y * 5, c.z + f.z * 5) + 0.25 * lum(c.x + f.x * 12, c.y + f.y * 12, c.z + f.z * 12); const want = Math.min(1.75, Math.max(0.86, 0.86 * Math.pow(0.42 / Math.max(0.02, L), 0.42))); this.exp = this.exp ? this.exp + (want - this.exp) * Math.min(1, dt * 2.2) : want; this.r.toneMappingExposure = this.exp; this.r.info.reset(); if (this.n === 0 || (q.every && this.n % q.every === 0)) this.r.shadowMap.needsUpdate = true; this.n++; this.sky.position.copy(this.cam.position); this.shock(dt); if (this.comp) { this.fp.enabled = this.fx.children.some((o) => o.visible); this.vp.enabled = showVM; this.comp.readBuffer = this.rs; this.comp.writeBuffer = this.rw; this.comp.render(); } else { this.r.autoClear = true; this.r.render(this.scene, this.cam); if (showVM) { this.r.autoClear = false; this.r.clearDepth(); this.r.render(this.vm, this.vmCam); } } }
+  render(showVM, dt = 0.016) { const q = this.q, c = this.cam.position, f = this.cam.getWorldDirection(this.tmp ||= new THREE.Vector3()); const L = 0.4 * lum(c.x, c.y, c.z) + 0.35 * lum(c.x + f.x * 5, c.y + f.y * 5, c.z + f.z * 5) + 0.25 * lum(c.x + f.x * 12, c.y + f.y * 12, c.z + f.z * 12); const want = Math.min(1.75, Math.max(0.86, 0.86 * Math.pow(0.42 / Math.max(0.02, L), 0.42))); this.exp = this.exp ? this.exp + (want - this.exp) * Math.min(1, dt * 2.2) : want; this.r.toneMappingExposure = this.exp; this.r.info.reset(); if (this.n === 0 || (q.every && this.n % (this.follow ? 2 : q.every) === 0)) { this.r.shadowMap.needsUpdate = true; if (this.follow) this.sunFollow(f); } this.n++; this.sky.position.copy(this.cam.position); this.shock(dt); if (this.comp) { this.fp.enabled = this.fx.children.some((o) => o.visible); this.vp.enabled = showVM; this.comp.readBuffer = this.rs; this.comp.writeBuffer = this.rw; this.comp.render(); } else { this.r.autoClear = true; this.r.render(this.scene, this.cam); if (showVM) { this.r.autoClear = false; this.r.clearDepth(); this.r.render(this.vm, this.vmCam); } } }
 }

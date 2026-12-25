@@ -52,8 +52,10 @@ Pilih di menu sebelum bermain. Tautan undangan sudah memuat tempatnya, dan kode 
 
 | Tempat | Situs A | Situs B | Ciri |
 |---|---|---|---|
-| Gedung Sate, Bandung | Museum, sayap barat | Kantor, sayap timur | Dua lantai, tangga besar, taman depan |
+| Gedung Sate, Bandung | Museum, sayap timur | Kantor, sayap barat | Dua lantai, tangga besar, halaman depan sampai Jl. Diponegoro, halaman samping, taman belakang |
 | Gedung Negara, Sumedang | Aula Gedung Negara | Pelataran keraton | Halaman depan, selasar kantor, keraton bertembok, kolam Empang, kantor dua lantai |
+
+Kawasan Gedung Sate (sekitar 206 × 250 m) mengikuti data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): Jl. Diponegoro, jalan masuk, gedung DPRD, Kantor Pusat Pos Indonesia, Masjid Al-Muttaqin, taman belakang, lapangan tenis, serta gedung dan jalan di latar. Skalanya 0,9 kali ukuran asli. Yang perkiraan: tinggi dan rupa muka gedung tetangga, isi taman, kendaraan, dan beda tinggi tanah di depan. Gedung tetangga tidak bisa dimasuki, dan area masjid berada di luar batas main. Satu ronde di peta ini 135 detik, di peta lain 115 detik.
 
 Letak dan ukuran luar bangunan di peta Sumedang diambil dari © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), lalu dirapatkan supaya pas untuk permainan. Pembagian ruang di dalam gedung dan rupa bangunan keraton adalah perkiraan. Masjid Agung dan Tugu Lingga hanya latar, dan gedung pusaka keraton tidak bisa dimasuki.
 

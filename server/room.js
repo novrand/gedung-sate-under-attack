@@ -29,7 +29,7 @@ class Player {
 
 export class Room {
   constructor(id, opts, onEmpty) {
-    this.id = id; this.mode = opts.mode === 'dm' ? 'dm' : 'bomb'; this.level = Math.max(0, Math.min(2, opts.level ?? 1)); this.fill = opts.bots !== false; this.onEmpty = onEmpty; this.mapId = mapId(opts.map); Object.assign(this, ENV[this.mapId]);
+    this.id = id; this.mode = opts.mode === 'dm' ? 'dm' : 'bomb'; this.level = Math.max(0, Math.min(2, opts.level ?? 1)); this.fill = opts.bots !== false; this.onEmpty = onEmpty; this.mapId = mapId(opts.map); Object.assign(this, ENV[this.mapId]); this.live = this.map.LIVE || T.live;
     this.players = new Map(); this.ev = []; this.nades = []; this.smokes = []; this.drops = []; this.dropsNew = false; this.time = 0; this.nid = 1;
     this.score = { red: 0, blue: 0 }; this.loss = { red: 0, blue: 0 }; this.round = 0; this.swapped = false;
     this.bomb = { st: 'none' }; this.phase = 'warmup'; this.until = 0; this.dirty = true; this.tick = 0;
@@ -64,7 +64,7 @@ export class Room {
     const was = this.humans, first = !this.team(team).length; // tim ini tadinya kosong (ruang tanpa bot)
     this.players.set(p.id, p); this.balanceBots();
     if (was === 0 || (first && this.mode === 'bomb')) this.startMatch(); // manusia pertama atau lawan pertama → mulai dari awal
-    else if (this.mode === 'dm' || this.phase === 'freeze' || this.phase === 'warmup' || (this.phase === 'live' && T.live - (this.until - this.time) < 25)) this.spawn(p);
+    else if (this.mode === 'dm' || this.phase === 'freeze' || this.phase === 'warmup' || (this.phase === 'live' && this.live - (this.until - this.time) < 25)) this.spawn(p);
     p.money = Math.max(p.money, this.round > 1 ? 2400 : 800);
     this.dirty = true; return p;
   }
@@ -145,7 +145,7 @@ export class Room {
       const w = this.score.red === this.score.blue ? 'seri' : this.score.red > this.score.blue ? 'red' : 'blue';
       this.phase = 'over'; this.until = this.time + T.over; this.event({ k: 'phase', p: 'over', win: w }); return;
     }
-    if (this.phase === 'freeze') { this.phase = 'live'; this.until = this.time + T.live; this.event({ k: 'phase', p: 'live' }); } else if (this.phase === 'live') this.endRound('blue', 'waktu');
+    if (this.phase === 'freeze') { this.phase = 'live'; this.until = this.time + this.live; this.event({ k: 'phase', p: 'live' }); } else if (this.phase === 'live') this.endRound('blue', 'waktu');
     else if (this.phase === 'planted') this.explodeBomb();
     else if (this.phase === 'end') {
       for (const t of ['red', 'blue']) if (this.score[t] >= WIN_ROUNDS) { this.phase = 'over'; this.until = this.time + T.over; this.event({ k: 'phase', p: 'over', win: t }); this.dirty = true; return; }
@@ -398,7 +398,7 @@ export class Room {
   }
 
   // ── belanja ──
-  canBuy(p) { if (!p.alive) return false; if (this.mode === 'dm') return true; if (this.phase === 'freeze') return true; if (this.phase !== 'live' || T.live - (this.until - this.time) > 20) return false; const c = this.map.SPAWNS[p.team][0]; return Math.hypot(p.s.x, p.s.z - c[2]) < 16; }
+  canBuy(p) { if (!p.alive) return false; if (this.mode === 'dm') return true; if (this.phase === 'freeze') return true; if (this.phase !== 'live' || this.live - (this.until - this.time) > 20) return false; const c = this.map.SPAWNS[p.team][0]; return Math.hypot(p.s.x, p.s.z - c[2]) < 16; }
   buy(p, id) {
     if (!this.canBuy(p)) return this.send(p, { t: 'info', x: 'Di luar waktu/area belanja' });
     const free = this.mode === 'dm', w = WEAPONS[id], g = GEAR[id]; let cost = 0;

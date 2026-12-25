@@ -1,24 +1,28 @@
 // Material dengan iluminasi global dari grid probe + pembuat geometri dasar.
 import * as THREE from 'three';
 import { LIB, noiseTex } from './textures.js';
-import { ID, GRID as G } from '/shared/map.js';
-export const giU = { uP0: { value: null }, uP1: { value: null }, uTime: { value: 0 }, uFlash: { value: new THREE.Vector4(0, -99, 0, 0) }, uFlashC: { value: new THREE.Color(1, 0.7, 0.35) }, uBoom: { value: new THREE.Vector4(0, -99, 0, 0) }, uN: { value: null } };
+import { ID, MAP, GRID as G } from '/shared/map.js';
+export const giU = { uP0: { value: null }, uP1: { value: null }, uTime: { value: 0 }, uFlash: { value: new THREE.Vector4(0, -99, 0, 0) }, uFlashC: { value: new THREE.Color(1, 0.7, 0.35) }, uBoom: { value: new THREE.Vector4(0, -99, 0, 0) }, uN: { value: null }, uO0: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, uO1: { value: new THREE.Vector3() } };
+const OPEN = !!MAP.OPEN, RIM = 7; // kawasan melewati grid probe: di tepi grid cahaya beralih ke cahaya langit terbuka
 
 let RAW = null;
 // kecerahan rata-rata di suatu titik (untuk adaptasi mata)
-export function lum(x, y, z) { if (!RAW) return 0.3; const i = Math.max(0, Math.min(G.nx - 1, Math.floor(x - G.x))), j = Math.max(0, Math.min(G.ny - 1, Math.floor(y - G.y))), k = Math.max(0, Math.min(G.nz - 1, Math.floor(z - G.z))), o = ((k * G.ny + j) * G.nx + i) * 4, s = (v) => (v / 255) ** 2 * 1.5; return (s(RAW[o]) + s(RAW[o + 1]) + s(RAW[o + 2])) / 3; }
+export function lum(x, y, z) { if (!RAW) return 0.3; const i = Math.max(0, Math.min(G.nx - 1, Math.floor(x - G.x))), j = Math.max(0, Math.min(G.ny - 1, Math.floor(y - G.y))), k = Math.max(0, Math.min(G.nz - 1, Math.floor(z - G.z))), o = ((k * G.ny + j) * G.nx + i) * 4, s = (v) => (v / 255) ** 2 * 1.5; const l = (s(RAW[o]) + s(RAW[o + 1]) + s(RAW[o + 2])) / 3; if (!OPEN) return l; const e = Math.min(x - G.x, G.x + G.nx - x, z - G.z, G.z + G.nz - z) / RIM, w = Math.max(0, Math.min(1, e)), O = giU.uO0.value; return l * w + (O.x + O.y + O.z) / 3 * (1 - w); }
+// cahaya khas tempat terbuka: rata-rata probe paling terang di lajur tepi, setinggi orang
+function openLight(b, n) { const L = [], y0 = Math.max(0, Math.ceil(1 - G.y)); for (let k = 2; k < G.nz - 2; k++) for (let i = 2; i < G.nx - 2; i++) { if (i > 9 && i < G.nx - 10 && k > 9 && k < G.nz - 10) continue; for (let j = y0; j < y0 + 3; j++) { const o = ((k * G.ny + j) * G.nx + i) * 4, q = [0, 1, 2].map((c) => (b[o + c] / 255) ** 2 * 1.5); L.push([q[0] + q[1] + q[2], ...q, ...[0, 1, 2].map((c) => b[n + o + c] / 127.5 - 1)]); } } L.sort((p, q) => p[0] - q[0]); const T = L.slice(Math.floor(L.length * 0.55), Math.floor(L.length * 0.95)), m = [1, 2, 3, 4, 5, 6].map((c) => T.reduce((a, q) => a + q[c], 0) / T.length); giU.uO0.value.set(m[0], m[1], m[2]); giU.uO1.value.set(m[3], m[4], m[5]); }
 export async function loadProbes(onProgress) {
   const res = await fetch(`/assets/probes-${ID}.bin`); if (!res.ok) throw new Error('Berkas cahaya peta ini belum ada. Jalankan: npm run bake');
   const buf = new Uint8Array(await res.arrayBuffer()), n = G.nx * G.ny * G.nz * 4; RAW = buf;
   const mk = (d) => { const t = new THREE.Data3DTexture(d, G.nx, G.ny, G.nz); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
-  giU.uP0.value = mk(buf.slice(0, n)); giU.uP1.value = mk(buf.slice(n, n * 2)); onProgress?.();
+  giU.uP0.value = mk(buf.slice(0, n)); giU.uP1.value = mk(buf.slice(n, n * 2)); if (OPEN) openLight(buf, n); onProgress?.();
 }
 const PARS = `
 varying vec3 vGW;
-uniform highp sampler3D uP0; uniform highp sampler3D uP1; uniform vec4 uFlash; uniform vec4 uBoom; uniform vec3 uFlashC; uniform sampler2D uN; vec2 gDet=vec2(0.0); float gRough=0.0;
+uniform highp sampler3D uP0; uniform highp sampler3D uP1; uniform vec4 uFlash; uniform vec4 uBoom; uniform vec3 uFlashC; uniform sampler2D uN; uniform vec3 uO0; uniform vec3 uO1; vec2 gDet=vec2(0.0); float gRough=0.0;
 vec3 giE(vec3 p, vec3 gn, vec3 n){
   vec3 q = (p + gn*0.85 - vec3(${G.x}.0,${G.y}.0,${G.z}.0)) / vec3(${G.nx}.0,${G.ny}.0,${G.nz}.0);
   vec3 a = texture(uP0,q).rgb; a = a*a*1.5; vec3 v = texture(uP1,q).rgb*2.0-1.0;
+  ${OPEN ? `vec2 eg = min(q.xz,1.0-q.xz)*vec2(${G.nx}.0,${G.nz}.0); float ew = smoothstep(0.0,${RIM}.0,min(eg.x,eg.y)); a = mix(uO0,a,ew); v = mix(uO1,v,ew);` : ''}
   return 3.14159*a*max(0.12, 1.0+1.9*dot(v,n));
 }`;
 // detail: butiran saat dekat + variasi luas supaya pola tekstur tidak terlihat berulang

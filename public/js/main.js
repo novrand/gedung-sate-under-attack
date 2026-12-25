@@ -54,7 +54,7 @@ G.hit = (m) => { hud.hitmark(m.k, m.h); m.k ? A.S.kill() : A.S.hit(m.h); };
 G.ouch = (m) => { A.S.ouch(); let a = 0; if (m.x !== undefined) a = -Math.atan2(-(m.x - G.st.x), -(m.z - G.st.z)) + yaw; hud.hurt(a, m.d); shake = Math.min(1, shake + 0.3); };
 G.flash = (m) => { if (m.a <= flash) return; flash = m.a; flashD = 0.8 + m.a * 2.6; A.S.ring(m.a); }; G.info = (m) => hud.info(m.x, m.team); G.chat = (m) => hud.chat(m); G.bought = () => A.S.buy();
 G.closed = () => { if (G.playing) leave('Koneksi ke server terputus.'); };
-G.canBuy = () => { const s = G.snap; if (!G.alive || !s) return false; if (G.mode === 'dm' || s.ph === 'freeze') return true; if (s.ph !== 'live' || 115 - s.tl > 20) return false; return Math.hypot(G.st.x, G.st.z - SPAWNS[G.team][0][2]) < 16; };
+G.canBuy = () => { const s = G.snap; if (!G.alive || !s) return false; if (G.mode === 'dm' || s.ph === 'freeze') return true; if (s.ph !== 'live' || (MAP.LIVE || 115) - s.tl > 20) return false; return Math.hypot(G.st.x, G.st.z - SPAWNS[G.team][0][2]) < 16; };
 
 const name = (id) => G.ros.get(id), posOf = (id) => soldiers.get(id)?.g.position, late = new Set(['f', 'kn', 'bl', 'kill', 'throw', 'det', 'bnc', 'rl', 'boom']);
 // arah dan tenaga pukulan terakhir, supaya badan tersentak dan jatuh sesuai arah peluru atau ledakan
