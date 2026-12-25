@@ -5,16 +5,17 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { World, move, newState, BTN, eyeY } from '../shared/physics.js';
 import { WEAPONS, recoil } from '../shared/weapons.js';
-import { boxes, SITES } from '../shared/map.js';
+import { MAPS } from '../shared/maps/index.js';
 import { Room } from '../server/room.js';
+import { Nav } from '../server/nav.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = 3499, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
 const ok = (c, t, x = '') => { console.log(`${c ? 'LULUS' : 'GAGAL'}  ${t}${x !== '' ? '  (' + x + ')' : ''}`); if (!c) bad++; };
-const world = new World(boxes);
+const { boxes, SITES } = MAPS.sate, world = new World(boxes);
 
 class Client {
   constructor(n) { this.n = n; this.msgs = []; this.st = null; this.seq = 0; this.cmds = []; this.maxErr = 0; this.bytes = 0; this.snaps = 0; }
-  join(o) { return new Promise((res, rej) => { this.ws = new WebSocket(`ws://localhost:${PORT}/ws`); this.ws.on('open', () => this.send({ t: 'join', name: this.n, ...o })); this.ws.on('error', rej); this.ws.on('message', (b) => { const m = JSON.parse(b); if (m.t === 'hi') { this.id = m.id; this.room = m.room; this.team = m.team; res(this); } else if (m.t === 'err') rej(new Error(m.x)); else if (m.t === 'spawn') { this.st = newState(m.x, m.y, m.z); this.yaw = m.yaw; this.cmds = []; this.fresh = true; } else if (m.t === 's') { this.bytes += b.length; this.snaps++; this.snap = m; if (m.ro) this.ro = m.ro; const s = m.me.s; if (s && this.st) { const n = { ...newState(), x: s[0], y: s[1], z: s[2], vx: s[3], vy: s[4], vz: s[5], ground: !!s[6], crouch: s[7], jumpHeld: !!s[8], h: this.st.h }; this.cmds = this.cmds.filter((c) => c[0] > m.me.a); for (const c of this.cmds) move(world, n, c[2], c[3], c[1] / 1000, WEAPONS[m.me.w].speed, m.ph === 'freeze'); if (!this.fresh) this.maxErr = Math.max(this.maxErr, Math.hypot(n.x - this.st.x, n.y - this.st.y, n.z - this.st.z)); this.fresh = false; Object.assign(this.st, n); } } else this.msgs.push(m); }); }); }
+  join(o) { return new Promise((res, rej) => { this.ws = new WebSocket(`ws://localhost:${PORT}/ws`); this.ws.on('open', () => this.send({ t: 'join', name: this.n, ...o })); this.ws.on('error', rej); this.ws.on('message', (b) => { const m = JSON.parse(b); if (m.t === 'hi') { this.id = m.id; this.room = m.room; this.team = m.team; res(this); } else if (m.t === 'err') rej(Object.assign(new Error(m.x), m)); else if (m.t === 'spawn') { this.st = newState(m.x, m.y, m.z); this.yaw = m.yaw; this.cmds = []; this.fresh = true; } else if (m.t === 's') { this.bytes += b.length; this.snaps++; this.snap = m; if (m.ro) this.ro = m.ro; const s = m.me.s; if (s && this.st) { const n = { ...newState(), x: s[0], y: s[1], z: s[2], vx: s[3], vy: s[4], vz: s[5], ground: !!s[6], crouch: s[7], jumpHeld: !!s[8], h: this.st.h }; this.cmds = this.cmds.filter((c) => c[0] > m.me.a); for (const c of this.cmds) move(world, n, c[2], c[3], c[1] / 1000, WEAPONS[m.me.w].speed, m.ph === 'freeze'); if (!this.fresh) this.maxErr = Math.max(this.maxErr, Math.hypot(n.x - this.st.x, n.y - this.st.y, n.z - this.st.z)); this.fresh = false; Object.assign(this.st, n); } } else this.msgs.push(m); }); }); }
   send(m) { this.ws.send(JSON.stringify(m)); }
   step(btn, yaw = this.yaw) { const c = [++this.seq, 16, btn, +yaw.toFixed(4), 0]; move(world, this.st, btn, c[3], 0.016, WEAPONS[this.snap?.me.w || 'g2'].speed, this.snap?.ph === 'freeze'); this.cmds.push(c); this.send({ t: 'c', c: [c] }); }
   got(t) { return this.msgs.filter((m) => m.t === t); }
@@ -24,7 +25,7 @@ async function network() {
   const srv = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, env: { ...process.env, PORT }, stdio: 'ignore' });
   try {
     for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://localhost:${PORT}/healthz`)).ok) break; } catch {} await wait(150); }
-    for (const [u, c] of [['/', 200], ['/js/main.js', 200], ['/assets/probes.bin', 200], ['/shared/map.js', 200], ['/vendor/three/build/three.module.js', 200], ['/../package.json', 404], ['/%2e%2e%2fserver/index.js', 403], ['/tidakada', 404]]) { const r = await fetch(`http://localhost:${PORT}${u}`); await r.arrayBuffer(); ok(r.status === c || (c === 403 && r.status === 404), 'HTTP ' + u, r.status); }
+    for (const [u, c] of [['/', 200], ['/js/main.js', 200], ['/assets/probes-sate.bin', 200], ['/assets/probes-negara.bin', 200], ['/shared/map.js', 200], ['/shared/maps/negara.js', 200], ['/js/scenes/negara.js', 200], ['/vendor/three/build/three.module.js', 200], ['/../package.json', 404], ['/%2e%2e%2fserver/index.js', 403], ['/tidakada', 404]]) { const r = await fetch(`http://localhost:${PORT}${u}`); await r.arrayBuffer(); ok(r.status === c || (c === 403 && r.status === 404), 'HTTP ' + u, r.status); }
     const a = await new Client('Asep').join({ mode: 'dm', bots: false, create: true, team: 'blue' }), b = await new Client('Neng').join({ room: a.room, team: 'red' });
     ok(a.room === b.room && a.team === 'blue' && b.team === 'red', 'Dua pemain masuk ruang yang sama lewat kode', a.room); await wait(300);
     ok(a.ro?.length === 2 && a.snap.p.length === 2, 'Keduanya saling terlihat di snapshot');
@@ -37,12 +38,21 @@ async function network() {
     { const m0 = a.snap.me.am[0]; a.send({ t: 'f', n: 5, y: 0, p: 0, at: a.snap.T, b: 0 }); await wait(200); ok(a.snap.me.am[0] === m0 - 1, 'Tembakan lewat jaringan diterima server', m0 + ' → ' + a.snap.me.am[0]); }
     a.send({ t: 'm', x: 'halo <b>' }); await wait(120); ok(b.got('chat').some((m) => m.x === 'halo <b>'), 'Obrolan sampai ke pemain lain');
     a.ws.send('bukan json'); a.ws.send('[]'); a.send({ t: 'c', c: [[a.seq + 1, 1e9, 1, 'x', null]] }); a.send({ t: 'w', w: '__proto__' }); a.send({ t: 'b', i: 'constructor' }); a.send({ t: 'f', y: {}, p: [] }); await wait(200); ok(a.ws.readyState === 1 && (await fetch(`http://localhost:${PORT}/healthz`)).ok, 'Pesan rusak tidak menjatuhkan server');
+    { // ruang di tempat lain
+      const s = await new Client('Lingga').join({ map: 'negara', mode: 'dm', bots: false }); await wait(200); const l = await (await fetch(`http://localhost:${PORT}/api/rooms`)).json(); ok(s.room !== a.room && l.find((r) => r.id === s.room)?.map === 'negara' && l.find((r) => r.id === a.room)?.map === 'sate', 'Main sekarang tidak mencampur pemain dari tempat berbeda');
+      let e = {}; try { await new Client('Y').join({ room: s.room, map: 'sate' }); } catch (x) { e = x; } ok(e.map === 'negara' && e.room === s.room, 'Kode ruang di tempat lain dijawab dengan nama tempatnya', e.x); const t = await new Client('Z').join({ room: s.room, map: 'negara' }); ok(t.room === s.room, 'Masuk lewat kode setelah tempatnya cocok'); s.ws.close(); t.ws.close();
+    }
     for (const c of all) c.ws.close(); await wait(400); ok((await (await fetch(`http://localhost:${PORT}/api/rooms`)).json()).length === 0, 'Ruang kosong dihapus');
   } finally { srv.kill(); }
 }
 
 async function rules() {
-  const mk = (mode) => { const r = new Room('T', { mode, bots: false }, () => {}); const ws = () => ({ readyState: 1, out: [], send(s) { this.out.push(JSON.parse(s)); } }); const a = r.join(ws(), 'A', 'blue'), b = r.join(ws(), 'B', 'red'); return { r, a, b }; };
+  for (const id in MAPS) { // tiap peta: titik muncul bebas, dan semua tujuan bot terjangkau dari kedua markas
+    const m = MAPS[id], w = new World(m.boxes), n = new Nav(w, m.NAV), S = m.SPAWNS, salah = [], cek = (nm, p) => { const [x, y, z] = p, a = n.nearest(x, y, z); if (!w.free(x, y + 0.01, z, 1.8)) salah.push(nm + ' terhalang'); else if (w.overlap(x - 0.3, y - 0.05, z - 0.3, x + 0.3, y - 0.001, z + 0.3) < 0) salah.push(nm + ' melayang'); else if (a < 0 || !['red', 'blue'].every((t) => n.path(...S[t][0].slice(0, 3), x, y, z))) salah.push(nm + ' tak terjangkau'); };
+    for (const t of ['red', 'blue']) { if (S[t].length < 5) salah.push('titik muncul kurang'); S[t].forEach((p, i) => cek(t + i, p)); } m.DM_SPAWNS.forEach((p, i) => cek('dm' + i, p)); for (const k in m.SITES) cek('situs ' + k, m.SITES[k].c); for (const k in m.HOLDS) m.HOLDS[k].forEach((p, i) => cek('jaga ' + k + i, p)); for (const k in m.ROUTES) m.ROUTES[k].forEach((r, i) => r.forEach((p, j) => cek(`rute ${k}${i}.${j}`, p)));
+    ok(!salah.length, `Peta ${m.NAME}: semua titik penting bebas dan terjangkau`, salah.join(', ') || n.n + ' titik jalan');
+  }
+  const mk = (mode, map = 'sate') => { const r = new Room('T', { mode, map, bots: false }, () => {}); const ws = () => ({ readyState: 1, out: [], send(s) { this.out.push(JSON.parse(s)); } }); const a = r.join(ws(), 'A', 'blue'), b = r.join(ws(), 'B', 'red'); return { r, a, b }; };
   const put = (p, x, y, z) => { p.s = newState(x, y, z); p.hist = []; }, adv = async (r, s) => { r.time += s; r.loop(); };
   { // tembakan & kompensasi lag
     const { r, a, b } = mk('dm'); clearInterval(r.timer); r.time += 5; put(a, -8, -1.5, 60); put(b, 8, -1.5, 60); a.inv[1] = 'ss2'; a.ammo.ss2 = [30, 90]; a.w = 'ss2'; b.hp = 100; const aim = (dx) => Math.atan2(-(dx), 0.0001) ;
@@ -54,8 +64,8 @@ async function rules() {
   { // anti kecurangan: 1,2 dtk gerakan dikirim sekaligus
     const { r, a } = mk('dm'); clearInterval(r.timer); put(a, 0, -1.5, 60); a.budget = 0.35; r.cmds(a, Array.from({ length: 24 }, (_, i) => [i + 1, 50, BTN.F, Math.PI / 2, 0])); const d = Math.hypot(a.s.x, a.s.z - 60); ok(d < 2.2, 'Gerak yang dipercepat ditolak', d.toFixed(2) + ' m, bukan ' + (6 * 1.2).toFixed(1) + ' m'); r.close();
   }
-  { // pasang & jinakkan
-    const { r, a, b } = mk('bomb'); clearInterval(r.timer); const go = (t) => { for (let i = 0; i < t * 60; i++) { r.last = performance.now() - 1000 / 60; r.loop(); } }; go(8.2); ok(r.phase === 'live', 'Ronde dimulai setelah masa bersiap', r.phase); const c = SITES.A.c; put(b, c[0] + 3, c[1], c[2] + 3); b.inv[5] = true; r.bomb = { st: 'carried', by: b.id }; b.btn = BTN.USE; go(3.4); ok(r.phase === 'planted' && r.bomb.site === 'A', 'Bom terpasang di situs A'); b.btn = 0; put(a, c[0] + 3, c[1], c[2] + 3); a.kit = true; a.btn = BTN.USE; go(4.3); ok(r.bomb.st === 'defused' && r.score.blue === 1, 'Bom dijinakkan dengan kit, biru menang'); a.btn = 0; go(5.2); ok(r.round === 2, 'Ronde berikutnya dimulai'); go(8.1); put(b, c[0] + 3, c[1], c[2] + 3); b.inv[5] = true; r.bomb = { st: 'carried', by: b.id }; b.btn = BTN.USE; go(3.4); b.btn = 0; go(40.2); ok(r.score.red === 1, 'Bom meledak, merah menang'); r.close();
+  for (const [id, k] of [['sate', 'A'], ['negara', 'A'], ['negara', 'B']]) { // pasang & jinakkan
+    const SITES = MAPS[id].SITES, { r, a, b } = mk('bomb', id); clearInterval(r.timer); const go = (t) => { for (let i = 0; i < t * 60; i++) { r.last = performance.now() - 1000 / 60; r.loop(); } }; go(8.2); ok(r.phase === 'live', 'Ronde dimulai setelah masa bersiap', r.phase); const c = SITES[k].c; put(b, c[0] + 3, c[1], c[2] + 3); b.inv[5] = true; r.bomb = { st: 'carried', by: b.id }; b.btn = BTN.USE; go(3.4); ok(r.phase === 'planted' && r.bomb.site === k, `Bom terpasang di situs ${k} ${MAPS[id].NAME}`); b.btn = 0; put(a, c[0] + 3, c[1], c[2] + 3); a.kit = true; a.btn = BTN.USE; go(4.3); ok(r.bomb.st === 'defused' && r.score.blue === 1, 'Bom dijinakkan dengan kit, biru menang'); a.btn = 0; go(5.2); ok(r.round === 2, 'Ronde berikutnya dimulai'); go(8.1); put(b, c[0] + 3, c[1], c[2] + 3); b.inv[5] = true; r.bomb = { st: 'carried', by: b.id }; b.btn = BTN.USE; go(3.4); b.btn = 0; go(40.2); ok(r.score.red === 1, 'Bom meledak, merah menang'); r.close();
   }
   { // pemain keluar saat jeda: bot penggantinya harus punya tugas
     let salah = 0, err = ''; const ws = () => ({ readyState: 1, send() {}, close() {} });

@@ -1,12 +1,12 @@
 // Satu ruang permainan: simulasi otoritatif, aturan ronde, ekonomi, bom, granat.
 import { World, move, newState, eyeY, hitPlayer, BTN, PH } from '../shared/physics.js';
 import { WEAPONS, WLIST, WINDEX, NADES, GEAR, shotDirs, inaccuracy, dirFrom } from '../shared/weapons.js';
-import { boxes, SITES, SPAWNS, DM_SPAWNS, inSite } from '../shared/map.js';
+import { MAPS, mapId, siteAt } from '../shared/maps/index.js';
 import { Nav } from './nav.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
-export const world = new World(boxes);
-export const nav = new Nav(world);
+// dunia tabrakan dan grid jalan bot, sekali per peta
+const ENV = Object.fromEntries(Object.entries(MAPS).map(([k, map]) => { const world = new World(map.boxes); return [k, { map, world, nav: new Nav(world, map.NAV) }]; }));
 
 const T = { freeze: 8, live: 115, bomb: 40, end: 5, half: 8, over: 14, plant: 3.2, defuse: 7, defuseKit: 4, respawn: 3 };
 const WIN_ROUNDS = 8, HALF = 7, DM_GOAL = 60, DM_TIME = 600, MAX_MONEY = 16000, TEAM_SIZE = 5;
@@ -27,7 +27,7 @@ class Player {
 
 export class Room {
   constructor(id, opts, onEmpty) {
-    this.id = id; this.mode = opts.mode === 'dm' ? 'dm' : 'bomb'; this.level = Math.max(0, Math.min(2, opts.level ?? 1)); this.fill = opts.bots !== false; this.onEmpty = onEmpty;
+    this.id = id; this.mode = opts.mode === 'dm' ? 'dm' : 'bomb'; this.level = Math.max(0, Math.min(2, opts.level ?? 1)); this.fill = opts.bots !== false; this.onEmpty = onEmpty; this.mapId = mapId(opts.map); Object.assign(this, ENV[this.mapId]);
     this.players = new Map(); this.ev = []; this.nades = []; this.smokes = []; this.time = 0; this.nid = 1;
     this.score = { red: 0, blue: 0 }; this.loss = { red: 0, blue: 0 }; this.round = 0; this.swapped = false;
     this.bomb = { st: 'none' }; this.phase = 'warmup'; this.until = 0; this.dirty = true; this.tick = 0;
@@ -111,8 +111,8 @@ export class Room {
     let q;
     if (this.mode === 'dm') { // titik terjauh dari musuh
       let bd = -1; const en = this.alive(other(p.team));
-      for (const c of DM_SPAWNS) { let m = 60; for (const e of en) m = Math.min(m, Math.hypot(e.s.x - c[0], e.s.y - c[1], e.s.z - c[2])); m += Math.random() * 18; if (m > bd) { bd = m; q = [...c, Math.atan2(c[0], c[2])]; } }
-    } else { const l = SPAWNS[p.team]; q = l[this.team(p.team).indexOf(p) % l.length]; }
+      for (const c of this.map.DM_SPAWNS) { let m = 60; for (const e of en) m = Math.min(m, Math.hypot(e.s.x - c[0], e.s.y - c[1], e.s.z - c[2])); m += Math.random() * 18; if (m > bd) { bd = m; q = [...c, Math.atan2(c[0], c[2])]; } }
+    } else { const l = this.map.SPAWNS[p.team]; q = l[this.team(p.team).indexOf(p) % l.length]; }
     p.s = newState(q[0], q[1], q[2]); p.yaw = q[3]; p.pitch = 0; p.hp = 100; p.alive = true; p.hist = []; p.act = null; p.reloadAt = 0; p.nextFire = 0; p.respawn = 0; p.dmg = new Map(); p.prot = this.mode === 'dm' ? this.time + 2 : 0; p.budget = 0.3;
     if (this.mode === 'dm') { p.armor = 100; p.helmet = true; if (!p.inv[1]) { p.inv[1] = p.want || (p.bot ? ['ss2', 'ak47', 'pm3', 'm870', 'spr3'][Math.floor(Math.random() * 5)] : p.team === 'red' ? 'ak47' : 'ss2'); } p.inv[4] = ['he']; }
     for (const s of [1, 2]) if (p.inv[s]) p.ammo[p.inv[s]] = [WEAPONS[p.inv[s]].mag, WEAPONS[p.inv[s]].reserve];
@@ -208,7 +208,7 @@ export class Room {
   }
   drive(p, btn, dt) {
     p.btn = btn; const w = WEAPONS[p.w]; if (!w.scope) p.btn &= ~BTN.SCOPE;
-    move(world, p.s, p.btn, p.yaw, dt, w.speed, this.phase === 'freeze');
+    move(this.world, p.s, p.btn, p.yaw, dt, w.speed, this.phase === 'freeze');
     if (p.s.fall > 11.5) this.damage(p, null, Math.round((p.s.fall - 11.5) * 11), 'legs', 'fall');
   }
   setWeapon(p, w) {
@@ -240,7 +240,7 @@ export class Room {
     const rt = p.bot || !Number.isFinite(m.at) ? t : Math.max(t - 0.4, Math.min(t, m.at)), foes = [];
     for (const e of this.players.values()) if (e.alive && e.team !== p.team && e.prot < t) foes.push([e, this.rewind(e, rt)]);
     for (const d of dirs) {
-      const h = world.ray(ox, oy, oz, d[0], d[1], d[2], w.range || 160), max = h ? h.t : w.range || 160; let b = null, be = null;
+      const h = this.world.ray(ox, oy, oz, d[0], d[1], d[2], w.range || 160), max = h ? h.t : w.range || 160; let b = null, be = null;
       for (const [e, q] of foes) { const r = hitPlayer(ox, oy, oz, d[0], d[1], d[2], b ? b.t : max, q, q.yaw); if (r) { b = r; be = e; } }
       if (!be) continue;
       let dm = w.dmg * Math.pow(w.falloff ?? 1, b.t / 12.7);
@@ -283,11 +283,11 @@ export class Room {
     if (this.bomb.st !== 'carried' || this.bomb.by !== p.id) return;
     const q = this.phase === 'freeze' && this.team('red').find((o) => o !== p && o.alive); if (q) { p.inv[5] = false; q.inv[5] = true; this.bomb.by = q.id; this.dirty = true; } else this.dropBomb(p);
   }
-  dropBomb(p) { p.inv[5] = false; const h = world.ray(p.s.x, p.s.y + 0.5, p.s.z, 0, -1, 0, 30, false); this.bomb = { st: 'dropped', x: +p.s.x.toFixed(2), y: +(h ? p.s.y + 0.5 - h.t : p.s.y).toFixed(2), z: +p.s.z.toFixed(2) }; if (p.w === 'c4') p.w = p.best(); this.event({ k: 'bomb', a: 'drop' }); this.dirty = true; }
+  dropBomb(p) { p.inv[5] = false; const h = this.world.ray(p.s.x, p.s.y + 0.5, p.s.z, 0, -1, 0, 30, false); this.bomb = { st: 'dropped', x: +p.s.x.toFixed(2), y: +(h ? p.s.y + 0.5 - h.t : p.s.y).toFixed(2), z: +p.s.z.toFixed(2) }; if (p.w === 'c4') p.w = p.best(); this.event({ k: 'bomb', a: 'drop' }); this.dirty = true; }
   action(p, dt) {
     const use = p.btn & BTN.USE, s = p.s, b = this.bomb; let want = null;
     if (use && s.ground && Math.hypot(s.vx, s.vz) < 1.2) {
-      if (p.inv[5] && this.phase === 'live' && inSite(s.x, s.y, s.z)) want = 'plant';
+      if (p.inv[5] && this.phase === 'live' && siteAt(this.map.SITES, s.x, s.y, s.z)) want = 'plant';
       else if (p.team === 'blue' && b.st === 'planted' && this.phase === 'planted' && Math.hypot(s.x - b.x, s.z - b.z) < 1.7 && Math.abs(s.y - b.y) < 1.6) want = 'defuse';
     }
     if (!want) { p.act = null; return; }
@@ -295,7 +295,7 @@ export class Room {
     p.act.v += dt; if (p.act.v < p.act.n) return;
     p.act = null;
     if (want === 'plant') {
-      const site = inSite(s.x, s.y, s.z); p.inv[5] = false; if (p.w === 'c4') p.w = p.best();
+      const site = siteAt(this.map.SITES, s.x, s.y, s.z); p.inv[5] = false; if (p.w === 'c4') p.w = p.best();
       this.bomb = { st: 'planted', x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), site }; this.phase = 'planted'; this.until = this.time + T.bomb; this.firstPlant = p.id; p.money = Math.min(MAX_MONEY, p.money + 300);
       this.event({ k: 'bomb', a: 'planted', site, id: p.id }); for (const q of this.players.values()) if (q.bot) q.bot.onPlant();
     } else { this.bomb = { ...b, st: 'defused' }; this.defuser = p.id; p.money = Math.min(MAX_MONEY, p.money + 300); this.event({ k: 'bomb', a: 'defused', id: p.id }); this.endRound('blue', 'jinak'); }
@@ -309,7 +309,7 @@ export class Room {
   // ── granat ──
   throwNade(p, w) {
     const i = p.inv[4].indexOf(w); if (i < 0) return; p.inv[4].splice(i, 1);
-    const d = dirFrom(p.yaw, Math.min(1.5, p.pitch + 0.12)), s = p.s, y = eyeY(s) - 0.05, h = world.ray(s.x, y, s.z, d[0], d[1], d[2], 0.6), o = h ? Math.max(0, h.t - 0.15) : 0.45;
+    const d = dirFrom(p.yaw, Math.min(1.5, p.pitch + 0.12)), s = p.s, y = eyeY(s) - 0.05, h = this.world.ray(s.x, y, s.z, d[0], d[1], d[2], 0.6), o = h ? Math.max(0, h.t - 0.15) : 0.45;
     this.nades.push({ id: this.nid++, w, by: p.id, x: s.x + d[0] * o, y: y + d[1] * o, z: s.z + d[2] * o, vx: d[0] * 18 + s.vx * 0.5, vy: d[1] * 18 + 1.2, vz: d[2] * 18 + s.vz * 0.5, at: this.time + (w === 'smoke' ? 2.4 : 1.7) });
     this.event({ k: 'throw', id: p.id, w });
     if (!p.inv[4].includes(p.w)) p.w = p.inv[4][0] && !p.bot ? p.w : p.best(); if (!p.has(p.w)) p.w = p.best();
@@ -319,7 +319,7 @@ export class Room {
       const sub = 2, h = dt / sub;
       for (let k = 0; k < sub; k++) {
         n.vy -= 15 * h; const v = Math.hypot(n.vx, n.vy, n.vz), L = v * h; if (L < 1e-5) continue;
-        const r = world.ray(n.x, n.y, n.z, n.vx / v, n.vy / v, n.vz / v, L + 0.08, false);
+        const r = this.world.ray(n.x, n.y, n.z, n.vx / v, n.vy / v, n.vz / v, L + 0.08, false);
         if (r) { const t = Math.max(0, r.t - 0.08); n.x += n.vx / v * t; n.y += n.vy / v * t; n.z += n.vz / v * t; const dn = n.vx * r.nx + n.vy * r.ny + n.vz * r.nz, e = 1.42; n.vx = (n.vx - e * dn * r.nx) * 0.78; n.vy = (n.vy - e * dn * r.ny) * (r.ny ? 1 : 0.78); n.vz = (n.vz - e * dn * r.nz) * 0.78; if (-dn > 1.5) this.event({ k: 'bnc', x: +n.x.toFixed(1), y: +n.y.toFixed(1), z: +n.z.toFixed(1) }); } else { n.x += n.vx * h; n.y += n.vy * h; n.z += n.vz * h; }
       }
       if (this.time >= n.at) { n.dead = true; this.detonate(n); }
@@ -332,7 +332,7 @@ export class Room {
     const by = this.players.get(n.by);
     for (const p of [...this.players.values()]) {
       if (!p.alive) continue; const ey = eyeY(p.s), d = Math.hypot(p.s.x - n.x, p.s.y + 0.9 - n.y, p.s.z - n.z);
-      const los = world.los(n.x, n.y + 0.15, n.z, p.s.x, ey, p.s.z) || world.los(n.x, n.y + 0.15, n.z, p.s.x, p.s.y + 0.7, p.s.z);
+      const los = this.world.los(n.x, n.y + 0.15, n.z, p.s.x, ey, p.s.z) || this.world.los(n.x, n.y + 0.15, n.z, p.s.x, p.s.y + 0.7, p.s.z);
       if (n.w === 'he') { if (d < 7.5 && los && (!by || p.team !== by.team || p === by)) this.damage(p, by, 105 * Math.pow(1 - d / 7.5, 1.1), 'body', 'he', { x: n.x, y: p.s.y + 1, z: n.z }); } else if (los && d < 32) {
         const f = dirFrom(p.yaw, p.pitch), k = (f[0] * (n.x - p.s.x) + f[1] * (n.y - ey) + f[2] * (n.z - p.s.z)) / (Math.hypot(n.x - p.s.x, n.y - ey, n.z - p.s.z) || 1);
         const a = Math.min(1, 1.25 - d / 32) * (k > 0.35 ? 1 : k > -0.2 ? 0.55 : 0.22); if (p.bot) p.bot.blind = this.time + a * 3; else this.send(p, { t: 'flash', a: +a.toFixed(2) });
@@ -345,7 +345,7 @@ export class Room {
   }
 
   // ── belanja ──
-  canBuy(p) { if (!p.alive) return false; if (this.mode === 'dm') return true; if (this.phase === 'freeze') return true; if (this.phase !== 'live' || T.live - (this.until - this.time) > 20) return false; const c = SPAWNS[p.team][0]; return Math.hypot(p.s.x, p.s.z - c[2]) < 16; }
+  canBuy(p) { if (!p.alive) return false; if (this.mode === 'dm') return true; if (this.phase === 'freeze') return true; if (this.phase !== 'live' || T.live - (this.until - this.time) > 20) return false; const c = this.map.SPAWNS[p.team][0]; return Math.hypot(p.s.x, p.s.z - c[2]) < 16; }
   buy(p, id) {
     if (!this.canBuy(p)) return this.send(p, { t: 'info', x: 'Di luar waktu/area belanja' });
     const free = this.mode === 'dm', w = WEAPONS[id], g = GEAR[id]; let cost = 0;

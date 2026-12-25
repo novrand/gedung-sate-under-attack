@@ -1,14 +1,14 @@
 // Material dengan iluminasi global dari grid probe + pembuat geometri dasar.
 import * as THREE from 'three';
 import { LIB, noiseTex } from './textures.js';
-const G = { x: -68, y: -2, z: -64, nx: 136, ny: 26, nz: 140 };
+import { ID, GRID as G } from '/shared/map.js';
 export const giU = { uP0: { value: null }, uP1: { value: null }, uTime: { value: 0 }, uFlash: { value: new THREE.Vector4(0, -99, 0, 0) }, uFlashC: { value: new THREE.Color(1, 0.7, 0.35) }, uBoom: { value: new THREE.Vector4(0, -99, 0, 0) }, uN: { value: null } };
 
 let RAW = null;
 // kecerahan rata-rata di suatu titik (untuk adaptasi mata)
 export function lum(x, y, z) { if (!RAW) return 0.3; const i = Math.max(0, Math.min(G.nx - 1, Math.floor(x - G.x))), j = Math.max(0, Math.min(G.ny - 1, Math.floor(y - G.y))), k = Math.max(0, Math.min(G.nz - 1, Math.floor(z - G.z))), o = ((k * G.ny + j) * G.nx + i) * 4, s = (v) => (v / 255) ** 2 * 1.5; return (s(RAW[o]) + s(RAW[o + 1]) + s(RAW[o + 2])) / 3; }
 export async function loadProbes(onProgress) {
-  const res = await fetch('/assets/probes.bin'); if (!res.ok) throw new Error('probes.bin tidak ada — jalankan: npm run bake');
+  const res = await fetch(`/assets/probes-${ID}.bin`); if (!res.ok) throw new Error('Berkas cahaya peta ini belum ada. Jalankan: npm run bake');
   const buf = new Uint8Array(await res.arrayBuffer()), n = G.nx * G.ny * G.nz * 4; RAW = buf;
   const mk = (d) => { const t = new THREE.Data3DTexture(d, G.nx, G.ny, G.nz); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   giU.uP0.value = mk(buf.slice(0, n)); giU.uP1.value = mk(buf.slice(n, n * 2)); onProgress?.();
@@ -49,9 +49,18 @@ export function gi(m, extra = {}) {
   return m;
 }
 const cache = {};
+// cat tembok khas peta selain Gedung Sate: noda, lumut di kaki tembok, dan pelipit hitam bangunan keraton
+const PLASTER = { negara: `
+    { float y = vGW.y; vec2 wp = vec2(vGW.x+vGW.z,y); vec4 a = texture2D(uN,wp*vec2(0.043,0.057)), b = texture2D(uN,wp*vec2(0.34,0.016)), c = texture2D(uN,wp*0.21); vec3 q = diffuseColor.rgb*vec3(1.02,1.02,1.0);
+      bool gn = abs(vGW.x)<15.75 && vGW.z<17.7 && vGW.z>-25.7, sm = vGW.x<-36.9 && vGW.x>-59.1 && vGW.z>13.9 && vGW.z<30.1, smi = sm && vGW.x<-37.4 && vGW.x>-58.6 && vGW.z>14.35 && vGW.z<26.35, kt = vGW.x>34.3 && vGW.x<43.75 && vGW.z>-9.75 && vGW.z<23.75, sl = vGW.x>-26.75 && vGW.x<-22.5 && vGW.z>-27.75 && vGW.z<13.75;
+      float cr = (1.0-smoothstep(0.0,0.014,abs(c.g-0.5)))*smoothstep(0.54,0.72,a.g);
+      if(gn||smi||kt||sl){ float base = gn||smi ? 0.6 : (kt && y>3.8 ? 3.9 : 0.3), k = y-base; if(gn) q *= vec3(1.0,0.975,0.90); q *= mix(vec3(1.0),vec3(0.66,0.61,0.52),exp(-max(k,0.0)*1.6)*(0.2+0.5*c.r)); q *= 1.0-cr*0.16; float sk = smoothstep(0.0,0.02,k)*(1.0-smoothstep(0.17,0.185,k)); q = mix(q, gn?vec3(0.13,0.085,0.06):vec3(0.035), sk); diffuseColor.rgb = q; }
+      else { float top = vGW.x<-30.0 ? (sm?4.6:2.5) : (vGW.x>31.0&&vGW.z>-12.0?10.4:5.0), s = smoothstep(2.0,0.0,top-y)*step(y,top+0.3); float st = smoothstep(0.5,0.88,b.r*0.6+b.g*0.5)*(0.16+0.75*s); q *= mix(vec3(1.0),vec3(0.48,0.47,0.41),clamp(st,0.0,1.0)*0.5);
+        float g = smoothstep(1.5+a.r*1.5,0.0,y); q *= mix(vec3(1.0),vec3(0.55,0.56,0.42),g*(0.18+0.5*c.r)); q *= 1.0-cr*0.24; q *= mix(vec3(0.94,0.93,0.9),vec3(1.03),smoothstep(0.25,0.75,a.g));
+        if(sm) q = mix(q,vec3(0.03),smoothstep(0.58,0.6,y)*(1.0-smoothstep(1.12,1.14,y))); else if(abs(vGW.x)<16.2 && vGW.z<18.1 && vGW.z>-26.2) q = mix(q,vec3(0.2,0.2,0.2),1.0-smoothstep(0.98,1.0,y)); diffuseColor.rgb = q; } }` };
 // M('plaster') → material; skala UV dalam 1/meter pada geometri (UV = meter)
 const DEF = {
-  plaster: { sc: 4, rough: 1, ex: { key: 'pl', color: `
+  plaster: { sc: 4, rough: 1, ex: { key: 'pl', color: PLASTER[ID] || `
     { float y = vGW.y; float d = 1.0;
       float f1 = smoothstep(0.0,0.02,y-1.2)*(1.0-smoothstep(0.2,0.215,y-1.2)), f2 = smoothstep(0.0,0.02,y-6.4)*(1.0-smoothstep(0.2,0.215,y-6.4));
       bool inside = abs(vGW.x)<49.95 && vGW.z<12.96 && vGW.z>-12.9 || (abs(vGW.x)<11.9 && vGW.z<-13.0 && vGW.z>-41.7);
@@ -67,6 +76,7 @@ const DEF = {
         float ch = c.g*0.5+c.r*0.12+a.r*0.6 - max(0.0,y-3.2)*0.05, e = smoothstep(0.945,0.957,ch), rim = smoothstep(0.915,0.945,ch)*(1.0-e);
         vec2 bk = vec2(wp.x*4.2+floor(y*13.0)*0.5, y*13.0), bf = fract(bk); float mt = min(smoothstep(0.0,0.07,min(bf.x,1.0-bf.x)),smoothstep(0.0,0.16,min(bf.y,1.0-bf.y))); vec3 br = mix(vec3(0.34,0.31,0.28),mix(vec3(0.34,0.13,0.075),vec3(0.42,0.2,0.12),c.r),mt)*(0.7+0.5*c.b);
         q = mix(q*(1.0-rim*0.45),br,e); gRough += e*0.15; gDet += (c.ba-0.5)*e*1.1; diffuseColor.rgb = q; } }` } },
+  genteng: { sc: 2.8, d: 1.2 }, tegel: { sc: 2, d: 0.6 }, marmer: { sc: 2.4, d: 0.5 }, bilik: { sc: 1.6 }, kali: { sc: 1.8 }, karpet: { sc: 1.5 },
   ceiling: { t: 'plaster', sc: 5, d: 0.6 }, tile: { sc: 2.4, d: 0.55 }, stairtile: { sc: 2 }, stone: { sc: 2.6 }, andesite: { sc: 4 }, paving: { sc: 6 }, roof: { sc: 3.2, d: 1.3 }, darkwood: { sc: 1.6 }, wood: { sc: 1.6 }, woodpanel: { t: 'wood', sc: 1.6 },
   grass: { sc: 5, ex: { key: 'gr', color: `{ float n = sin(vGW.x*0.21+sin(vGW.z*0.17)*2.0)*sin(vGW.z*0.19+1.3); diffuseColor.rgb *= 0.92+0.16*n; }` } }, asphalt: { sc: 7 }, concrete: { sc: 3 }, soil: { sc: 3 }, sand: { sc: 1.2 }, crate: { sc: 1 }, bark: { sc: 1.5 }, palmbark: { sc: 1.6 }, metal: { sc: 2 }, fabric: { sc: 1 }, camo: { sc: 1 },
 };

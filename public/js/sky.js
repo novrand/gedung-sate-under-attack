@@ -1,7 +1,7 @@
 // Langit sore Bandung: awan kumulus (raymarching sekali saat memuat, disimpan ke tekstur) dan pegunungan utara.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { SUN, SUNC as SC } from '/shared/map.js';
+import { MAP, SUN, SUNC as SC } from '/shared/map.js';
 import { geo } from './gfx.js';
 import { fbm } from './textures.js';
 const PI = Math.PI;
@@ -47,11 +47,12 @@ export function makeSky() {
     }` });
   const s = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), m); s.frustumCulled = false; s.renderOrder = -10; return s;
 }
-// Tiga lapis punggungan. Lapis terjauh di utara (−z) berbentuk Tangkuban Parahu: perahu terbalik dengan puncak datar.
+// Tiga lapis punggungan. Lapis terjauh memuat gunung khas tempatnya: Tangkuban Parahu (perahu terbalik, di belakang Gedung Sate)
+// atau Tampomas (kerucut, di utara Sumedang).
 export function mountains(scene) {
   const seg = 720, rows = 22, LY = [{ D: 860, k: 1, hz: 0.30, s: 9 }, { D: 640, k: 0.52, hz: 0.17, s: 21 }, { D: 480, k: 0.3, hz: 0.08, s: 33 }], sl = Math.hypot(SUN[0], SUN[2]), sx = SUN[0] / sl, sz = SUN[2] / sl;
   LY.forEach((L, li) => {
-    const top = (i) => { const a = i / seg * PI * 2, u = (i % seg) / seg, back = Math.pow(Math.max(0, -Math.sin(a)), 1.2), nn = fbm(u, 0.31, 9, 5, L.s), n2 = fbm(u, 0.7, 34, 3, L.s + 1); let h = (26 + nn * 78 + n2 * 12 + back * 105 * (0.55 + nn * 0.6)) * L.k; if (!li) { let t = (a - PI * 1.5) / 0.62; const b = Math.abs(t); if (b < 1.25) { const f = b < 0.42 ? 1 : 1 - Math.pow((b - 0.42) / 0.83, 0.85); h = Math.max(h * (0.6 + 0.4 * Math.min(1, b)), 238 * f + n2 * 10 - (b < 0.42 ? 5 : 0) + 20 * (1 - f)); } } return h; };
+    const top = (i) => { const a = i / seg * PI * 2, u = (i % seg) / seg, back = Math.pow(Math.max(0, -Math.sin(a)), 1.2), nn = fbm(u, 0.31, 9, 5, L.s), n2 = fbm(u, 0.7, 34, 3, L.s + 1); let h = (26 + nn * 78 + n2 * 12 + back * 105 * (0.55 + nn * 0.6)) * L.k; if (!li && MAP.PEAK === 'tampomas') { let t = Math.abs(a - 1.94); if (t < 0.7) { const f = Math.pow(1 - t / 0.7, 1.35); h = Math.max(h, 250 * f / (1 + 0.12 * f) + n2 * 16 * (0.4 + f) + nn * 20 * (1 - f)); } } else if (!li) { let t = (a - PI * 1.5) / 0.62; const b = Math.abs(t); if (b < 1.25) { const f = b < 0.42 ? 1 : 1 - Math.pow((b - 0.42) / 0.83, 0.85); h = Math.max(h * (0.6 + 0.4 * Math.min(1, b)), 238 * f + n2 * 10 - (b < 0.42 ? 5 : 0) + 20 * (1 - f)); } } return h; };
     const H = Array.from({ length: seg + 1 }, (_, i) => top(i % seg)), p = [], c = [], I = [];
     for (let i = 0; i <= seg; i++) { const a = i / seg * PI * 2, u = (i % seg) / seg; for (let j = 0; j <= rows; j++) { const v = j / rows, rg = 1 - Math.abs(fbm(u, 0.2 + v * 0.05, 44, 3, L.s + 5) * 2 - 1), rf = fbm(u, v * 0.9, 90, 3, L.s + 7), out = L.D * (1 + 0.24 * v) - (Math.pow(rg, 2.2) * 120 + rf * 26) * (0.35 + 0.65 * L.k) * Math.sin(v * PI * 0.94); p.push(Math.cos(a) * out, -10 + (H[i] + 10) * Math.pow(v, 1.12), Math.sin(a) * out); } }
     for (let i = 0; i < seg; i++) for (let j = 0; j < rows; j++) { const o = i * (rows + 1) + j; I.push(o, o + 1, o + rows + 1, o + rows + 1, o + 1, o + rows + 2); }

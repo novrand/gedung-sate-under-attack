@@ -6,7 +6,7 @@ export class Net {
       const ws = (this.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws')); let hi = false; const to = setTimeout(() => { if (!hi) { ws.close(); no(new Error('Server tidak merespons')); } }, 9000);
       ws.onopen = () => ws.send(JSON.stringify({ t: 'join', ...join })); ws.onerror = () => { clearTimeout(to); no(new Error('Tidak bisa terhubung ke server')); };
       ws.onclose = () => { clearInterval(this.pi); if (hi && this.ws === ws) this.h.closed?.(); };
-      ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'hi') { hi = true; clearTimeout(to); this.snaps = []; this.off = null; this.pi = setInterval(() => this.send({ t: 'p', c: performance.now(), l: Math.round(this.ping) }), 1000); this.h.hi(m); ok(m); return; } if (m.t === 'err') { clearTimeout(to); no(new Error(m.x)); return; } if (m.t === 'p') { const r = performance.now() - m.c; this.ping = this.ping ? this.ping * 0.7 + r * 0.3 : r; return; } if (m.t === 's') this.snap(m); this.h[m.t]?.(m); };
+      ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'hi') { hi = true; clearTimeout(to); this.snaps = []; this.off = null; this.pi = setInterval(() => this.send({ t: 'p', c: performance.now(), l: Math.round(this.ping) }), 1000); this.h.hi(m); ok(m); return; } if (m.t === 'err') { clearTimeout(to); no(Object.assign(new Error(m.x), { map: m.map, room: m.room })); return; } if (m.t === 'p') { const r = performance.now() - m.c; this.ping = this.ping ? this.ping * 0.7 + r * 0.3 : r; return; } if (m.t === 's') this.snap(m); this.h[m.t]?.(m); };
     });
   }
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }

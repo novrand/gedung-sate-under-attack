@@ -1,7 +1,7 @@
-// Model Gedung Sate: dibangun dari denah shared/map.js + detail arsitektur.
+// Model Gedung Sate: dibangun dari denah shared/maps/sate.js + detail arsitektur.
 import * as THREE from 'three';
-import { boxes, walls, lamps, BAYS, F1, F2, EAVE1, EAVE2 } from '/shared/map.js';
-import { M, plain, boxG, cbox, at, lathe, cyl, quad, extrude, geo } from './gfx.js';
+import { boxes, walls, lamps, BAYS, F1, F2, EAVE1, EAVE2 } from '/shared/maps/sate.js';
+import { M, plain, boxG, cbox, at, lathe, cyl, quad, extrude, geo } from '../gfx.js';
 const PI = Math.PI;
 
 export function building(B) {

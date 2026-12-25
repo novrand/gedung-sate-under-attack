@@ -7,6 +7,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
+import { LIST, mapId } from '../shared/maps/list.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = +process.env.PORT || 3456, MAX_ROOMS = +process.env.MAX_ROOMS || 20;
 // Di balik proxy, batasi pemakaian per alamat pemain. TRUST_PROXY=1: X-Forwarded-For (Caddy menimpanya).
@@ -19,7 +20,7 @@ const cache = new Map();
 
 const server = http.createServer((req, res) => {
   let u; try { u = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-  if (u === '/api/rooms') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify([...rooms.values()].filter((r) => !r.priv).map((r) => ({ id: r.id, mode: r.mode, humans: r.humans, level: r.level, score: r.score })))); }
+  if (u === '/api/rooms') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify([...rooms.values()].filter((r) => !r.priv).map((r) => ({ id: r.id, map: r.mapId, mode: r.mode, humans: r.humans, level: r.level, score: r.score })))); }
   if (u === '/healthz') { res.writeHead(closing ? 503 : 200, { 'cache-control': 'no-store' }); return res.end(closing ? 'tutup' : 'ok'); }
   if (u === '/') u = '/index.html';
   const m = MOUNT.find(([p]) => u.startsWith(p)), base = m[1], f = path.normalize(path.join(base, u.slice(m[0].length)));
@@ -51,11 +52,13 @@ wss.on('connection', (ws, req) => {
     const now = Date.now(); quota = Math.min(300, quota + (now - qt) * 0.2); qt = now; if (--quota < 0) return ws.close(1008, 'terlalu banyak pesan');
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
     if (m.t === 'join' && !p) {
-      const name = String(m.name || '').replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 16) || 'Prajurit' + Math.floor(Math.random() * 900 + 100), mode = m.mode === 'dm' ? 'dm' : 'bomb'; let id = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-      if (id) room = rooms.get(id); else if (!m.create) room = [...rooms.values()].filter((r) => !r.priv && r.mode === mode && r.humans < 10).sort((a, b) => b.humans - a.humans)[0];
-      if (!room) { if (rooms.size >= MAX_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Server penuh, coba lagi nanti' })); if (use && [...rooms.values()].filter((r) => r.ip === ip).length >= IP_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Terlalu banyak ruang dari jaringan ini' })); id ||= code(); room = new Room(id, { mode, level: Number.isInteger(m.level) ? m.level : 1, bots: m.bots !== false }, drop); room.priv = !!m.priv; room.ip = ip; rooms.set(id, room); }
+      const name = String(m.name || '').replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 16) || 'Prajurit' + Math.floor(Math.random() * 900 + 100), mode = m.mode === 'dm' ? 'dm' : 'bomb'; const map = mapId(m.map); let id = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      if (id) room = rooms.get(id); else if (!m.create) room = [...rooms.values()].filter((r) => !r.priv && r.mode === mode && r.mapId === map && r.humans < 10).sort((a, b) => b.humans - a.humans)[0];
+      // klien memuat satu peta; bila ruangnya di tempat lain, minta ia memuat peta itu dulu
+      if (room && room.mapId !== map) { const x = room.mapId; room = null; return ws.send(JSON.stringify({ t: 'err', x: `Ruang ini ada di ${LIST[x].name}`, map: x, room: id })); }
+      if (!room) { if (rooms.size >= MAX_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Server penuh, coba lagi nanti' })); if (use && [...rooms.values()].filter((r) => r.ip === ip).length >= IP_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Terlalu banyak ruang dari jaringan ini' })); id ||= code(); room = new Room(id, { mode, map, level: Number.isInteger(m.level) ? m.level : 1, bots: m.bots !== false }, drop); room.priv = !!m.priv; room.ip = ip; rooms.set(id, room); }
       p = room.join(ws, name, m.team); if (!p) { ws.send(JSON.stringify({ t: 'err', x: 'Ruang penuh (10 pemain)' })); room = null; return; }
-      ws.send(JSON.stringify({ t: 'hi', id: p.id, room: room.id, mode: room.mode, team: p.team, level: room.level })); if (p.alive) ws.send(JSON.stringify({ t: 'spawn', x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw })); room.dirty = true; room.info(`${p.name} bergabung`, p.team); return;
+      ws.send(JSON.stringify({ t: 'hi', id: p.id, room: room.id, map: room.mapId, mode: room.mode, team: p.team, level: room.level })); if (p.alive) ws.send(JSON.stringify({ t: 'spawn', x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw })); room.dirty = true; room.info(`${p.name} bergabung`, p.team); return;
     }
     if (!p) return;
     try { switch (m.t) {

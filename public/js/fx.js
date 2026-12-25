@@ -84,7 +84,7 @@ export class FakeShadows {
   }
   update(list) { let n = 0, k = 0; const o = this.o; for (const p of list) { if (k >= this.max) break; o.rotation.set(0, 0, 0); o.position.set(p.x, p.y + 0.015, p.z); o.scale.set(0.95, 1, 0.95); o.updateMatrix(); this.ao.setMatrixAt(k++, o.matrix); if (p.lit) { const L = this.L * (p.crouch ? 0.72 : 1); o.position.set(p.x + this.d[0] * L * 0.46, p.y + 0.02, p.z + this.d[1] * L * 0.46); o.rotation.set(0, this.a, 0); o.scale.set(1.05, 1, L * 1.08); o.updateMatrix(); this.sun.setMatrixAt(n++, o.matrix); } } this.ao.count = k; this.sun.count = n; this.ao.instanceMatrix.needsUpdate = this.sun.instanceMatrix.needsUpdate = true; }
 }
-const DUST = { plaster: [0.72, 0.69, 0.63], tile: [0.5, 0.4, 0.32], stairtile: [0.5, 0.42, 0.35], stone: [0.42, 0.41, 0.39], andesite: [0.42, 0.41, 0.4], paving: [0.55, 0.53, 0.49], metal: [0.42, 0.42, 0.42], wood: [0.42, 0.29, 0.18], grass: [0.24, 0.19, 0.12], soil: [0.26, 0.2, 0.13], sand: [0.6, 0.5, 0.35], asphalt: [0.3, 0.29, 0.28] };
+const DUST = { plaster: [0.72, 0.69, 0.63], tile: [0.5, 0.4, 0.32], stairtile: [0.5, 0.42, 0.35], stone: [0.42, 0.41, 0.39], andesite: [0.42, 0.41, 0.4], paving: [0.55, 0.53, 0.49], metal: [0.42, 0.42, 0.42], wood: [0.42, 0.29, 0.18], grass: [0.24, 0.19, 0.12], soil: [0.26, 0.2, 0.13], sand: [0.6, 0.5, 0.35], asphalt: [0.3, 0.29, 0.28], genteng: [0.52, 0.28, 0.18], tegel: [0.46, 0.25, 0.18], marmer: [0.66, 0.64, 0.6], bilik: [0.55, 0.45, 0.28], karpet: [0.35, 0.12, 0.1], darkwood: [0.32, 0.23, 0.16], water: [0.55, 0.62, 0.64] };
 export class FX {
   constructor(view, low, world) {
     this.view = view; this.low = low; this.world = world; const s = view.fx || view.scene, soft = !!view.fx; this.k = low ? 0.55 : 1;

@@ -1,8 +1,6 @@
 // Otak bot: persepsi → bidik → gerak, dengan peran per tim.
 import { BTN, eyeY } from '../shared/physics.js';
 import { WEAPONS, recoil } from '../shared/weapons.js';
-import { SITES, HOLDS, ROUTES, DM_SPAWNS } from '../shared/map.js';
-import { world, nav } from './room.js';
 
 export const BOT_NAMES = ['Asep', 'Ujang', 'Dadang', 'Cecep', 'Entis', 'Kabayan', 'Jajang', 'Tatang', 'Deden', 'Nyi Iteung', 'Euis', 'Neng Geulis', 'Otong', 'Usep', 'Wawan', 'Yayat', 'Maman', 'Iis', 'Odah', 'Bi Imas', 'Agus', 'Dudung'];
 const LV = [ // mudah, normal, sulit
@@ -19,8 +17,8 @@ export class Bot {
   get lv() { return LV[this.r.level]; }
   newRound(plan) {
     this.reset(); const p = this.p; this.plan = plan;
-    if (p.team === 'red') { this.site = Math.random() < 0.85 ? plan : plan === 'A' ? 'B' : 'A'; this.way = pick(ROUTES[this.site]).map((w) => [w[0] + R(-1, 1), w[1], w[2] + R(-1, 1)]); this.delay = R(0, 2.5); } else {
-      const mates = this.r.team('blue'), i = mates.indexOf(p); this.site = ['A', 'B', 'A', 'B', 'M'][i % 5]; this.spot = pick(HOLDS[this.site]); this.delay = R(0, 0.8);
+    if (p.team === 'red') { this.site = Math.random() < 0.85 ? plan : plan === 'A' ? 'B' : 'A'; this.way = pick(this.r.map.ROUTES[this.site]).map((w) => [w[0] + R(-1, 1), w[1], w[2] + R(-1, 1)]); this.delay = R(0, 2.5); } else {
+      const mates = this.r.team('blue'), i = mates.indexOf(p); this.site = ['A', 'B', 'A', 'B', 'M'][i % 5]; this.spot = pick(this.r.map.HOLDS[this.site]); this.delay = R(0, 0.8);
     }
     setImmediate(() => this.shop());
   }
@@ -40,7 +38,7 @@ export class Bot {
     const f = -Math.sin(this.p.yaw) * dx - Math.cos(this.p.yaw) * dz; if (e !== this.tgt && f / (Math.hypot(dx, dz) || 1) < this.lv.fov && d > 2.5) return 0;
     const h = q.y + 1.6 * (1 - 0.29 * q.crouch), c = q.y + 1.1 * (1 - 0.29 * q.crouch);
     if (this.r.smokeBlocks(s.x, y, s.z, q.x, c, q.z)) return 0;
-    return world.los(s.x, y, s.z, q.x, c, q.z) ? 2 : world.los(s.x, y, s.z, q.x, h, q.z) ? 1 : 0;
+    return this.r.world.los(s.x, y, s.z, q.x, c, q.z) ? 2 : this.r.world.los(s.x, y, s.z, q.x, h, q.z) ? 1 : 0;
   }
   hears() { // musuh yang baru menembak / berlari dekat
     const s = this.p.s, t = this.r.time; let b = null, bd = 1e9;
@@ -80,7 +78,7 @@ export class Bot {
     } else {
       if (this.objective(t, dt)) btn |= BTN.USE;
       const m = this.follow(t, dt); if (m) { mx = m[0]; mz = m[1]; if (m[2]) btn |= BTN.JUMP; }
-      if (this.last && t - this.last.t < (this.last.snd ? 2 : 4)) { wantYaw = Math.atan2(-(this.last.x - s.x), -(this.last.z - s.z)); wantPitch = Math.atan2(this.last.y + 1.3 - eyeY(s), Math.hypot(this.last.x - s.x, this.last.z - s.z)); if (!this.last.snd && !this.naded && t - this.last.t > 0.6) this.tryNade(t); } else if (mx || mz) { const q = this.path && this.path[Math.min(this.pi + 1, this.path.length - 1)]; const ax = q ? q[0] - s.x : mx, az = q ? q[2] - s.z : mz; if (Math.hypot(ax, az) > 0.4) wantYaw = Math.atan2(-ax, -az); wantPitch = q ? Math.max(-0.35, Math.min(0.35, Math.atan2(q[1] - s.y, Math.hypot(ax, az) + 1))) : 0; } else { if (t > this.lookT) { this.lookT = t + R(1.6, 4); let bd = 0; const y = eyeY(s); for (let i = 0; i < 10; i++) { const a = Math.random() * 6.283, h = world.ray(s.x, y, s.z, -Math.sin(a), 0, -Math.cos(a), 45), d = (h ? h.t : 45) * R(0.6, 1); if (d > bd) { bd = d; this.look = a; } } } wantYaw = this.look; }
+      if (this.last && t - this.last.t < (this.last.snd ? 2 : 4)) { wantYaw = Math.atan2(-(this.last.x - s.x), -(this.last.z - s.z)); wantPitch = Math.atan2(this.last.y + 1.3 - eyeY(s), Math.hypot(this.last.x - s.x, this.last.z - s.z)); if (!this.last.snd && !this.naded && t - this.last.t > 0.6) this.tryNade(t); } else if (mx || mz) { const q = this.path && this.path[Math.min(this.pi + 1, this.path.length - 1)]; const ax = q ? q[0] - s.x : mx, az = q ? q[2] - s.z : mz; if (Math.hypot(ax, az) > 0.4) wantYaw = Math.atan2(-ax, -az); wantPitch = q ? Math.max(-0.35, Math.min(0.35, Math.atan2(q[1] - s.y, Math.hypot(ax, az) + 1))) : 0; } else { if (t > this.lookT) { this.lookT = t + R(1.6, 4); let bd = 0; const y = eyeY(s); for (let i = 0; i < 10; i++) { const a = Math.random() * 6.283, h = this.r.world.ray(s.x, y, s.z, -Math.sin(a), 0, -Math.cos(a), 45), d = (h ? h.t : 45) * R(0.6, 1); if (d > bd) { bd = d; this.look = a; } } } wantYaw = this.look; }
       if (am && !p.reloadAt && t - p.lastShot > 1.6 && am[0] < w.mag * 0.55 && am[1] > 0) r.reload(p);
       if (t - p.lastShot > 2 && p.w !== p.best() && !p.act && w.type !== 'nade') r.setWeapon(p, p.best());
     }
@@ -97,27 +95,27 @@ export class Bot {
     const p = this.p, s = p.s, l = this.last, d = Math.hypot(l.x - s.x, l.z - s.z); this.naded = true; if (d < 9 || d > 26 || Math.random() < 0.4) return; const n = p.inv[4].find((x) => x === 'he' || x === 'flash'); if (!n) return;
     const yaw = Math.atan2(-(l.x - s.x), -(l.z - s.z)), sol = 0.5 * Math.asin(Math.min(1, 15 * d / 400)) + Math.atan2(l.y - s.y, d); this.r.setWeapon(p, n); p.nextFire = 0; this.r.fire(p, { y: yaw, p: sol }); this.r.setWeapon(p, p.best());
   }
-  goTo(x, y, z, noise = Math.random()) { this.goal = [x, y, z]; this.path = nav.path(this.p.s.x, this.p.s.y, this.p.s.z, x, y, z, noise); this.pi = 1; this.stT = this.r.time; if (!this.path) this.goal = null; return !!this.path; }
+  goTo(x, y, z, noise = Math.random()) { this.goal = [x, y, z]; this.path = this.r.nav.path(this.p.s.x, this.p.s.y, this.p.s.z, x, y, z, noise); this.pi = 1; this.stT = this.r.time; if (!this.path) this.goal = null; return !!this.path; }
   near(q, d = 1.2) { const s = this.p.s; return Math.hypot(s.x - q[0], s.z - q[2]) < d && Math.abs(s.y - q[1]) < 1.4; }
   // menentukan tujuan; true → tahan tombol USE (tanam/jinakkan)
   objective(t) {
     const r = this.r, p = this.p, b = r.bomb; if (this.delay > 0) return false;
-    if (r.mode === 'dm') { if (!this.path) { const l = this.last && t - this.last.t < 8 ? [this.last.x, this.last.y, this.last.z] : pick(DM_SPAWNS); this.goTo(...l); } return false; }
+    if (r.mode === 'dm') { if (!this.path) { const l = this.last && t - this.last.t < 8 ? [this.last.x, this.last.y, this.last.z] : pick(r.map.DM_SPAWNS); this.goTo(...l); } return false; }
     if (r.phase !== 'live' && r.phase !== 'planted') return false;
     if (p.team === 'red') {
       if (b.st === 'dropped') { let c = null, cd = 1e9; for (const q of r.alive('red')) if (q.bot) { const d = Math.hypot(q.s.x - b.x, q.s.z - b.z); if (d < cd) { cd = d; c = q; } } if (c === p) { if (!this.goal || Math.hypot(this.goal[0] - b.x, this.goal[2] - b.z) > 0.6) this.goTo(b.x, b.y, b.z); return false; } }
       if (b.st === 'planted') { if (!this.path && !this.hold) { this.hold = 1; const a = R(0, 6.28), d = R(3, 9); this.goTo(b.x + Math.cos(a) * d, b.y, b.z + Math.sin(a) * d); } return false; }
       if (this.way.length) { if (this.near(this.way[0], 2.2)) { this.way.shift(); this.path = null; } else if (!this.path) if (!this.goTo(...this.way[0])) this.way.shift(); return false; }
-      const c = SITES[this.site].c;
+      const c = r.map.SITES[this.site].c;
       if (p.inv[5]) { if (this.near(c, 1.3)) { this.path = null; return true; } if (!this.path) this.goTo(...c); return false; }
-      if (!this.path && t > this.wait) { this.wait = t + R(5, 10); if (b.st === 'carried' && r.until - t < 55) this.site = r.players.get(b.by)?.bot?.site || this.site; this.goTo(...pick([...HOLDS[this.site], c])); } return false;
+      if (!this.path && t > this.wait) { this.wait = t + R(5, 10); if (b.st === 'carried' && r.until - t < 55) this.site = r.players.get(b.by)?.bot?.site || this.site; this.goTo(...pick([...this.r.map.HOLDS[this.site], c])); } return false;
     }
     if (b.st === 'planted') {
       const q = [b.x, b.y, b.z]; let c = null, cd = 1e9; for (const m of r.alive('blue')) if (m.bot) { const d = Math.hypot(m.s.x - b.x, m.s.z - b.z) - (m.act ? 50 : 0) - (m.kit ? 4 : 0); if (d < cd) { cd = d; c = m; } }
       if (c === p) { if (this.near(q, 1.3)) { this.path = null; return true; } if (!this.path) this.goTo(...q); } else if (!this.path && t > this.wait) { this.wait = t + R(3, 7); const a = R(0, 6.28); this.goTo(b.x + Math.cos(a) * 4, b.y, b.z + Math.sin(a) * 4); } return false;
     }
-    if (!this.path) { if (!this.near(this.spot, 1.6)) { if (!this.goTo(...this.spot)) this.spot = pick(HOLDS[this.site]); this.wait = t + R(14, 30); } else if (t > this.wait) { this.wait = t + R(10, 24); // rotasi ke suara / posisi lain
-      const foes = r.alive('red'); let near = null; for (const e of foes) if (t - e.lastShot < 3) near = e; if (near) this.site = near.s.x < 0 ? 'A' : 'B'; this.spot = pick(HOLDS[this.site]); } }
+    if (!this.path) { if (!this.near(this.spot, 1.6)) { if (!this.goTo(...this.spot)) this.spot = pick(this.r.map.HOLDS[this.site]); this.wait = t + R(14, 30); } else if (t > this.wait) { this.wait = t + R(10, 24); // rotasi ke suara / posisi lain
+      const foes = r.alive('red'); let near = null; for (const e of foes) if (t - e.lastShot < 3) near = e; if (near) { const S = r.map.SITES, D = (k) => Math.hypot(near.s.x - S[k].c[0], near.s.z - S[k].c[2]); this.site = D('A') < D('B') ? 'A' : 'B'; } this.spot = pick(this.r.map.HOLDS[this.site]); } }
     return false;
   }
   follow(t) {

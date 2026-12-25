@@ -1,11 +1,11 @@
 // Navigasi bot: grid 0.5 m multi-lantai dibangun otomatis dari kotak tabrakan + A*.
 import { PH } from '../shared/physics.js';
-const G = 0.5, X0 = -66, Z0 = -62, NX = 264, NZ = 274, R = 0.36;
+const G = 0.5, R = 0.36;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export class Nav {
-  constructor(world) {
-    this.w = world;
+  constructor(world, { x0: X0, z0: Z0, nx: NX, nz: NZ, start }) {
+    this.w = world; Object.assign(this, { X0, Z0, NX, NZ });
     this.cols = new Array(NX * NZ);
     const px = [], py = [], pz = [];
     const d = world.d;
@@ -41,10 +41,11 @@ export class Nav {
     this.g = new Float32Array(this.n); this.from = new Int32Array(this.n); this.seen = new Uint32Array(this.n); this.run = 0;
     // komponen terhubung utama (dari spawn merah)
     this.reach = new Uint8Array(this.n);
-    const s0 = this.nearest(0, -1.5, 66, true), q = [s0]; this.reach[s0] = 1;
+    const s0 = this.nearest(...start, true), q = [s0]; this.reach[s0] = 1;
     while (q.length) { const a = q.pop(); for (let k = 0; k < 8; k++) { const b = this.link[a * 8 + k]; if (b >= 0 && !this.reach[b]) { this.reach[b] = 1; q.push(b); } } }
   }
   nearest(x, y, z, any) {
+    const { X0, Z0, NX, NZ } = this;
     const ci = Math.floor((x - X0) / G), cj = Math.floor((z - Z0) / G);
     let best = -1, bd = 1e9;
     for (let r = 0; r < 8 && best < 0; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
@@ -82,6 +83,7 @@ export class Nav {
     return null;
   }
   walkable(a, b) { // garis lurus pada grid
+    const { X0, Z0, NX } = this;
     const n = Math.ceil(Math.hypot(this.px[b] - this.px[a], this.pz[b] - this.pz[a]) / 0.25);
     let y = this.py[a];
     for (let i = 1; i <= n; i++) {
