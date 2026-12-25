@@ -1,0 +1,36 @@
+// Pemodelan organik: gabungan SDF halus → mesh (surface nets) + bobot tulang otomatis.
+import * as THREE from 'three';
+// prim: {t:'cap',a,b,r,r2} | {t:'ell',c,s} | {t:'box',c,s,r,ry,rx,rz}; + k (kehalusan), col [r,g,b], bone
+export function sdfMesh(prims, lo, hi, cell, { bones = false, noise = 0 } = {}) {
+  const P = prims.map((p) => { const q = { ...p, k: p.k ?? 0.03 }; if (p.t === 'cap') { const r = Math.max(p.r, p.r2 ?? p.r); q.r2 = p.r2 ?? p.r; q.d = p.b.map((v, i) => v - p.a[i]); q.l2 = q.d.reduce((s, v) => s + v * v, 0) || 1e-9; q.bc = p.a.map((v, i) => (v + p.b[i]) / 2); q.br = Math.sqrt(q.l2) / 2 + r; } else { q.bc = p.c; q.br = Math.hypot(...p.s) + (p.r || 0); if (p.rx || p.ry || p.rz) q.m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p.rx || 0, p.ry || 0, p.rz || 0, 'YXZ')).invert().elements; } return q; });
+  const hyp = (a, b, c) => Math.sqrt(a * a + b * b + c * c);
+  const dist = (p, x, y, z) => p.f ? dist0(p, x, y, z) - p.f * (0.55 * Math.sin(y * 62 + Math.sin(x * 23 + z * 19) * 2.2) + 0.45 * Math.sin(x * 41 + y * 27 + z * 47)) : dist0(p, x, y, z);
+  const dist0 = (p, x, y, z) => {
+    if (p.t === 'cap') { const X = x - p.a[0], Y = y - p.a[1], Z = z - p.a[2]; let t = (X * p.d[0] + Y * p.d[1] + Z * p.d[2]) / p.l2; t = t < 0 ? 0 : t > 1 ? 1 : t; return hyp(X - p.d[0] * t, Y - p.d[1] * t, Z - p.d[2] * t) - (p.r + (p.r2 - p.r) * t); }
+    let X = x - p.c[0], Y = y - p.c[1], Z = z - p.c[2]; if (p.m) { const m = p.m, a = m[0] * X + m[4] * Y + m[8] * Z, b = m[1] * X + m[5] * Y + m[9] * Z, c = m[2] * X + m[6] * Y + m[10] * Z; X = a; Y = b; Z = c; }
+    if (p.t === 'ell') { const k0 = hyp(X / p.s[0], Y / p.s[1], Z / p.s[2]), k1 = hyp(X / (p.s[0] * p.s[0]), Y / (p.s[1] * p.s[1]), Z / (p.s[2] * p.s[2])); return k1 < 1e-9 ? -Math.min(...p.s) : k0 * (k0 - 1) / k1; }
+    const r = p.r || 0.01, a = Math.abs(X) - p.s[0] + r, b = Math.abs(Y) - p.s[1] + r, c = Math.abs(Z) - p.s[2] + r; return hyp(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0) - r;
+  };
+  const nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1, F = new Float32Array(nx * ny * nz).fill(1);
+  const nz3 = (x, y, z) => noise * Math.sin(x * 47 + y * 21) * Math.sin(y * 53 + z * 31) * Math.sin(z * 43 + x * 17);
+  const val = (x, y, z, L) => { let d = 1; for (const p of L) { const e = dist(p, x, y, z), h = Math.max(p.k - Math.abs(d - e), 0) / (p.k || 1); d = Math.min(d, e) - h * h * p.k * 0.25; } return noise ? d + nz3(x, y, z) : d; };
+  // tiap bentuk hanya dihitung di kotak sekitarnya
+  for (const p of P) { const m = p.k + cell * 2, r = p.br + m, e = p.t === 'cap' ? [0, 1, 2].map((i) => [Math.min(p.a[i], p.b[i]) - Math.max(p.r, p.r2) - m, Math.max(p.a[i], p.b[i]) + Math.max(p.r, p.r2) + m]) : [0, 1, 2].map((i) => [p.c[i] - (p.m ? r : p.s[i] + m), p.c[i] + (p.m ? r : p.s[i] + m)]), I0 = e.map((q, i) => Math.max(0, Math.floor((q[0] - lo[i]) / cell))), I1 = e.map((q, i) => Math.min([nx, ny, nz][i] - 1, Math.ceil((q[1] - lo[i]) / cell)));
+    for (let k = I0[2]; k <= I1[2]; k++) for (let j = I0[1]; j <= I1[1]; j++) for (let i = I0[0]; i <= I1[0]; i++) { const o = (k * ny + j) * nx + i, d = F[o], q = dist(p, lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell), h = Math.max(p.k - Math.abs(d - q), 0) / (p.k || 1); F[o] = Math.min(d, q) - h * h * p.k * 0.25; } }
+  if (noise) for (let k = 0, o = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, o++) if (F[o] < 0.05 && F[o] > -0.05) F[o] += nz3(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+  const id = new Int32Array(nx * ny * nz).fill(-1), pos = [], I = [], C = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const v = C.map((c) => F[((k + c[2]) * ny + j + c[1]) * nx + i + c[0]]); let n = 0, x = 0, y = 0, z = 0; for (const [a, b] of E) if (v[a] < 0 !== v[b] < 0) { const t = v[a] / (v[a] - v[b]); n++; x += C[a][0] + (C[b][0] - C[a][0]) * t; y += C[a][1] + (C[b][1] - C[a][1]) * t; z += C[a][2] + (C[b][2] - C[a][2]) * t; } if (!n) continue; id[(k * ny + j) * nx + i] = pos.length / 3; pos.push(lo[0] + (i + x / n) * cell, lo[1] + (j + y / n) * cell, lo[2] + (k + z / n) * cell); }
+  const at = (i, j, k) => id[(k * ny + j) * nx + i], f = (a, b, c, d, s) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; s ? I.push(a, b, c, a, c, d) : I.push(a, c, b, a, d, c); };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = (k * ny + j) * nx + i, s = F[o] < 0; if (s !== F[o + 1] < 0) f(at(i, j - 1, k - 1), at(i, j, k - 1), at(i, j, k), at(i, j - 1, k), s); if (s !== F[o + nx] < 0) f(at(i - 1, j, k - 1), at(i - 1, j, k), at(i, j, k), at(i, j, k - 1), !s ? false : true); if (s !== F[o + nx * ny] < 0) f(at(i - 1, j - 1, k), at(i, j - 1, k), at(i, j, k), at(i - 1, j, k), s); }
+  const n = pos.length / 3, nor = [], uv = [], col = [], si = [], sw = [], e = cell * 0.7;
+  for (let v = 0; v < n; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2]; const L0 = P.filter((p) => hyp(x - p.bc[0], y - p.bc[1], z - p.bc[2]) < p.br + 0.1); let a = val(x + e, y, z, L0) - val(x - e, y, z, L0), b = val(x, y + e, z, L0) - val(x, y - e, z, L0), c = val(x, y, z + e, L0) - val(x, y, z - e, L0); const L = Math.hypot(a, b, c) || 1; a /= L; b /= L; c /= L; nor.push(a, b, c);
+    Math.abs(b) > 0.75 ? uv.push(x, z) : Math.abs(a) > Math.abs(c) ? uv.push(z, y) : uv.push(x, y);
+    let bd = 1e9, bp = null; const w = {}; for (const p of L0) { const d = dist(p, x, y, z); if (d - (p.pri || 0) < bd) { bd = d - (p.pri || 0); bp = p; } if (bones && p.bone !== undefined) { const g = Math.exp(-Math.max(0, d) / 0.028); if (g > 0.02) w[p.bone] = Math.max(w[p.bone] || 0, g); } }
+    col.push(...bp.col); if (bones) { const l = Object.entries(w).sort((p, q) => q[1] - p[1]).slice(0, 4); if (!l.length) l.push([bp.bone, 1]); const t = l.reduce((s, q) => s + q[1], 0); for (let q = 0; q < 4; q++) { si.push(l[q] ? +l[q][0] : 0); sw.push(l[q] ? l[q][1] / t : 0); } }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (bones) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); } g.setIndex(I);
+  // pastikan arah muka sesuai normal
+  { const p = g.attributes.position, q = g.index.array, A = new THREE.Vector3(), Bv = new THREE.Vector3(), Cv = new THREE.Vector3(); for (let i = 0; i < q.length; i += 3) { A.fromBufferAttribute(p, q[i]); Bv.fromBufferAttribute(p, q[i + 1]).sub(A); Cv.fromBufferAttribute(p, q[i + 2]).sub(A); Bv.cross(Cv); const N = q[i] * 3; if (Bv.x * nor[N] + Bv.y * nor[N + 1] + Bv.z * nor[N + 2] < 0) { const t = q[i + 1]; q[i + 1] = q[i + 2]; q[i + 2] = t; } } }
+  return g;
+}

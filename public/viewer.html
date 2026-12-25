@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Penampil Gedung Sate</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#111}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<script type="module">
+import { View, QUALITY } from '/js/renderer.js'; import { buildWorld } from '/js/world.js'; import { loadProbes } from '/js/gfx.js';
+const t0=performance.now(); const v=new View(document.getElementById('c'),QUALITY[new URLSearchParams(location.search).get('q')||'high']); await loadProbes(); const w=buildWorld(v.scene,v.q); window.v=v; window.w=w; window.ready=performance.now()-t0;
+window.go=(x,y,z,yaw,pitch,fov=74)=>{v.cam.position.set(x,y,z);v.cam.rotation.set(pitch,yaw,0);v.cam.fov=fov;v.cam.updateProjectionMatrix();};
+import { FX } from '/js/fx.js'; import { World } from '/shared/physics.js'; import { boxes } from '/shared/map.js'; const world=new World(boxes); window.fx=new FX(v,(new URLSearchParams(location.search).get('q'))==='low',world); let slow=1,ft=performance.now(); window.setSlow=(k)=>slow=k; window.world=world;
+go(0,2.2,72,0,0.12,60); const c=performance.now(); function f(){ const n=performance.now(),dt=window.fixed??Math.min(.05,(n-ft)/1000)*slow; ft=n; v.cam.updateMatrixWorld(); fx.update(dt,v.cam); w.update((n-c)/1000,dt,v.cam); v.render(false,dt); window.frames=(window.frames||0)+1; window.info={...v.r.info.render}; requestAnimationFrame(f);} f();
+</script>

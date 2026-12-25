@@ -1,0 +1,18 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: gedung-sate
+    runtime: node
+    region: singapore        # tidak bisa diganti setelah layanan dibuat
+    plan: 0.5c-512mb         # paket berbayar terkecil; "free" tertidur bila sepi 15 menit
+    numInstances: 1          # harus satu, ruang permainan disimpan di memori
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "cf"          # baca alamat pemain dari CF-Connecting-IP
+      - key: MAX_ROOMS
+        value: "6"           # naikkan bila memakai paket yang lebih besar

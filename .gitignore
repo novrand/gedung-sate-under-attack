@@ -1,0 +1,5 @@
+node_modules/
+.claude/
+.env
+*.log
+teaser/teaser-gedung-sate.mp4

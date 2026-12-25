@@ -1,0 +1,17 @@
+node_modules
+.claude
+.git
+.env
+tools
+pasang
+*.md
+render.yaml
+compose.yaml
+public/viewer.html
+public/models.html
+public/teaser.html
+public/js/teaser.js
+public/js/teaser-audio.js
+public/js/mp4.js
+teaser
+docs

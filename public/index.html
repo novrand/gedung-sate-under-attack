@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gedung Sate Under Attack</title>
+<meta name="description" content="FPS multiplayer 5 lawan 5 di Gedung Sate, Bandung. Langsung main di browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23191d1c'/%3E%3Cpath d='M16 2v9M4 20l12-9 12 9zM7 21h18v8H7z' stroke='%23efe3c8' stroke-width='2' fill='%23b5482e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div id="smk"></div><div id="hurt"></div><div id="dir"></div><div id="scope"></div>
+  <div id="xh"><i></i><i></i><i></i><i></i></div><div id="hitm"><i></i><i></i><i></i><i></i></div><div id="tgt"></div>
+  <div id="marks"></div><canvas id="radar" width="368" height="368"></canvas><div id="zone"></div>
+  <div id="top"><ul class="sq" id="sqb"></ul><span class="blue" id="sb">0</span><div><b id="time">0:00</b><small id="round"></small></div><span class="red" id="sr">0</span><ul class="sq" id="sqr"></ul></div><div id="phase"></div>
+  <ul id="feed"></ul><div id="banner"><b id="bt"></b><span id="bs"></span></div>
+  <div id="act"><span id="actt"></span><div><i id="actb"></i></div></div><div id="hint"></div><div id="specb"><span id="spec"></span></div>
+  <div id="vit"><div id="money"></div><div class="card"><img id="pf" alt=""><div><div class="nums"><div id="hpbox"><b id="hp">100</b><small>Nyawa</small></div><div id="arbox"><b id="ar">0</b><small>Rompi</small></div></div><span class="bar hpbar" id="hpw"><i id="hpb"></i></span><span class="bar arbar"><i id="arb"></i></span></div></div></div>
+  <div id="wp"><ul id="inv"></ul><div class="card"><div id="wname"></div><div class="gun"><img id="wimg" alt=""><div id="ammo"><b id="mag">0</b><span id="res"></span></div></div><span class="bar" id="magw"><i id="magb"></i></span></div></div>
+  <ul id="chat"></ul><div id="stat"></div>
+  <div id="keys"></div><div id="keyt"><kbd>H</kbd> Petunjuk tombol</div>
+</div>
+<form id="chatf" autocomplete="off"><input id="chati" maxlength="120" aria-label="Pesan"></form>
+<div id="buy"><header><h2>Belanja</h2><b id="buym"></b></header><div id="buyl"></div><p>Tekan angka atau klik. Tutup dengan B.</p></div>
+<div id="board"><div id="boardb"></div></div>
+<div id="fls"></div>
+
+<main id="menu">
+  <header><h1>Gedung Sate <span>Under Attack</span></h1><div class="tusuk full" aria-hidden="true"><i></i></div><p>Lima lawan lima di jantung Kota Bandung. Slot kosong diisi bot.</p></header>
+  <section class="join">
+    <div class="two"><label class="f">Nama prajurit<input id="name" maxlength="16" placeholder="Mis. Asep" autocomplete="nickname"></label><label class="f code">Kode ruang<input id="room" maxlength="8" placeholder="Ruang mana saja" autocomplete="off" spellcheck="false"></label></div>
+    <div class="two"><div class="f"><span>Mode</span><div class="seg" data-g="mode"><button value="bomb">Jinak Bom</button><button value="dm">Deathmatch</button></div></div><div class="f"><span>Tingkat bot</span><div class="seg" data-g="level"><button value="0">Mudah</button><button value="1">Normal</button><button value="2">Sulit</button></div></div></div>
+    <div class="f"><span>Tim</span><div class="seg team" data-g="team"><button value="blue"><img id="tb" alt=""><b>Biru</b><small>Bertahan</small></button><button value="auto"><span class="duo"><img id="ta1" alt=""><img id="ta2" alt=""></span><b>Otomatis</b><small>Tim yang kurang orang</small></button><button value="red"><img id="tr" alt=""><b>Merah</b><small>Menyerang</small></button></div></div>
+    <button id="go" class="go">Main sekarang</button>
+    <div class="row"><button id="mk">Buat ruang</button><button id="mkp">Buat ruang privat</button></div>
+    <p id="msg" role="status"></p>
+  </section>
+  <aside>
+    <h2>Ruang aktif</h2><ul id="rooms"><li class="none">Memeriksa…</li></ul>
+    <details><summary>Kontrol</summary><dl id="keyl"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Bergerak</dd><dt><kbd>Spasi</kbd></dt><dd>Lompat</dd><dt><kbd>C</kbd></dt><dd>Jongkok</dd><dt><kbd>Shift</kbd></dt><dd>Jalan senyap</dd><dt><kbd>Klik kiri</kbd></dt><dd>Tembak</dd><dt><kbd>Klik kanan</kbd></dt><dd>Teropong (SPR-3)</dd><dt><kbd>R</kbd></dt><dd>Isi peluru</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>Senapan, pistol, pisau, granat</dd><dt><kbd>Q</kbd></dt><dd>Senjata terakhir</dd><dt><kbd>B</kbd></dt><dd>Belanja</dd><dt><kbd>E</kbd></dt><dd>Tahan: pasang / jinakkan bom</dd><dt><kbd>5</kbd><kbd>G</kbd></dt><dd>Pegang bom / jatuhkan bom</dd><dt><kbd>Tab</kbd></dt><dd>Papan skor</dd><dt><kbd>Enter</kbd><kbd>T</kbd></dt><dd>Obrolan semua / tim</dd><dt><kbd>Esc</kbd></dt><dd>Jeda dan pengaturan</dd><dt><kbd>H</kbd></dt><dd>Buka / tutup petunjuk ini</dd></dl></details>
+    <details><summary>Pengaturan</summary><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label>Sudut pandang<output></output><input type="range" data-p="fov" min="60" max="95" step="1"></label><label>Kualitas grafis<select data-p="q"><option value="auto">Otomatis</option><option value="low">Rendah</option><option value="medium">Sedang</option><option value="high">Tinggi</option></select></label><small id="qnow"></small><label class="ck"><input type="checkbox" data-p="bots">Isi slot kosong dengan bot</label><label class="ck"><input type="checkbox" data-p="voice">Suara pengumuman</label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label></div></details>
+  </aside>
+</main>
+
+<div id="pause"><div><h2>Jeda</h2><p>Ruang <b id="rcode"></b>. Pertandingan tetap berjalan.</p><button id="resume" class="go">Lanjutkan</button><button id="copy">Salin tautan undangan</button><button id="swap">Pindah tim</button><button id="full">Layar penuh</button><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label></div><details id="pkeys"><summary>Petunjuk tombol</summary></details><button id="quit">Keluar ke menu</button></div></div>
+<div id="load"><h1>Gedung Sate <span>Under Attack</span></h1><p id="lt">Memuat</p><div class="tusuk"><i id="lb"></i></div></div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

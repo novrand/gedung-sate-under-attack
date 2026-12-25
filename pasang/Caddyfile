@@ -1,0 +1,4 @@
+# HTTPS otomatis dan penerusan WebSocket ke server game
+{$DOMAIN} {
+	reverse_proxy game:3456
+}

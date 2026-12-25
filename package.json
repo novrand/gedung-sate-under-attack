@@ -1,0 +1,15 @@
+{
+  "name": "gedung-sate-under-attack",
+  "version": "1.0.0",
+  "description": "FPS multiplayer 5v5 di Gedung Sate, Bandung (Three.js + WebSocket)",
+  "license": "MIT",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "bake": "node tools/bake.js",
+    "test": "node tools/test.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "three": "^0.188.0", "ws": "^8.23.4" }
+}

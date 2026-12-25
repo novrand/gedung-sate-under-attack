@@ -1,0 +1,69 @@
+// Uji otomatis: npm test. Menjalankan server sendiri di port lain, tanpa browser.
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+import { World, move, newState, BTN, eyeY } from '../shared/physics.js';
+import { WEAPONS, recoil } from '../shared/weapons.js';
+import { boxes, SITES } from '../shared/map.js';
+import { Room } from '../server/room.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = 3499, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
+const ok = (c, t, x = '') => { console.log(`${c ? 'LULUS' : 'GAGAL'}  ${t}${x !== '' ? '  (' + x + ')' : ''}`); if (!c) bad++; };
+const world = new World(boxes);
+
+class Client {
+  constructor(n) { this.n = n; this.msgs = []; this.st = null; this.seq = 0; this.cmds = []; this.maxErr = 0; this.bytes = 0; this.snaps = 0; }
+  join(o) { return new Promise((res, rej) => { this.ws = new WebSocket(`ws://localhost:${PORT}/ws`); this.ws.on('open', () => this.send({ t: 'join', name: this.n, ...o })); this.ws.on('error', rej); this.ws.on('message', (b) => { const m = JSON.parse(b); if (m.t === 'hi') { this.id = m.id; this.room = m.room; this.team = m.team; res(this); } else if (m.t === 'err') rej(new Error(m.x)); else if (m.t === 'spawn') { this.st = newState(m.x, m.y, m.z); this.yaw = m.yaw; this.cmds = []; this.fresh = true; } else if (m.t === 's') { this.bytes += b.length; this.snaps++; this.snap = m; if (m.ro) this.ro = m.ro; const s = m.me.s; if (s && this.st) { const n = { ...newState(), x: s[0], y: s[1], z: s[2], vx: s[3], vy: s[4], vz: s[5], ground: !!s[6], crouch: s[7], jumpHeld: !!s[8], h: this.st.h }; this.cmds = this.cmds.filter((c) => c[0] > m.me.a); for (const c of this.cmds) move(world, n, c[2], c[3], c[1] / 1000, WEAPONS[m.me.w].speed, m.ph === 'freeze'); if (!this.fresh) this.maxErr = Math.max(this.maxErr, Math.hypot(n.x - this.st.x, n.y - this.st.y, n.z - this.st.z)); this.fresh = false; Object.assign(this.st, n); } } else this.msgs.push(m); }); }); }
+  send(m) { this.ws.send(JSON.stringify(m)); }
+  step(btn, yaw = this.yaw) { const c = [++this.seq, 16, btn, +yaw.toFixed(4), 0]; move(world, this.st, btn, c[3], 0.016, WEAPONS[this.snap?.me.w || 'g2'].speed, this.snap?.ph === 'freeze'); this.cmds.push(c); this.send({ t: 'c', c: [c] }); }
+  got(t) { return this.msgs.filter((m) => m.t === t); }
+}
+
+async function network() {
+  const srv = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, env: { ...process.env, PORT }, stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://localhost:${PORT}/healthz`)).ok) break; } catch {} await wait(150); }
+    for (const [u, c] of [['/', 200], ['/js/main.js', 200], ['/assets/probes.bin', 200], ['/shared/map.js', 200], ['/vendor/three/build/three.module.js', 200], ['/../package.json', 404], ['/%2e%2e%2fserver/index.js', 403], ['/tidakada', 404]]) { const r = await fetch(`http://localhost:${PORT}${u}`); await r.arrayBuffer(); ok(r.status === c || (c === 403 && r.status === 404), 'HTTP ' + u, r.status); }
+    const a = await new Client('Asep').join({ mode: 'dm', bots: false, create: true, team: 'blue' }), b = await new Client('Neng').join({ room: a.room, team: 'red' });
+    ok(a.room === b.room && a.team === 'blue' && b.team === 'red', 'Dua pemain masuk ruang yang sama lewat kode', a.room); await wait(300);
+    ok(a.ro?.length === 2 && a.snap.p.length === 2, 'Keduanya saling terlihat di snapshot');
+    const full = await Promise.all(Array.from({ length: 8 }, (_, i) => new Client('P' + i).join({ room: a.room }))); await wait(250);
+    const cnt = (t) => a.ro.filter((p) => p[2] === t).length; ok(cnt('red') === 5 && cnt('blue') === 5, '10 pemain terbagi 5 lawan 5', cnt('blue') + '/' + cnt('red'));
+    let penuh = ''; try { await new Client('X').join({ room: a.room }); } catch (e) { penuh = e.message; } ok(/penuh/i.test(penuh), 'Pemain ke-11 ditolak', penuh);
+    const all = [a, b, ...full], x0 = all.map((c) => [c.st.x, c.st.z]); for (const c of all) { c.maxErr = 0; c.yr = Math.random() * 6; } const T = Date.now(); let k = 0; while (Date.now() - T < 6000) { const want = (Date.now() - T) / 16; while (k < want) { k++; for (const c of all) if (c.st && c.snap?.me.s) c.step(BTN.F | (k % 90 === 0 ? BTN.JUMP : 0) | (k % 300 > 240 ? BTN.DUCK : 0), (c.yr += 0.01)); } await wait(5); } await wait(200);
+    ok(Math.max(...all.map((c) => c.maxErr)) < 0.02, 'Prediksi gerak klien sama dengan server (10 pemain, 6 dtk)', 'selisih maks ' + Math.max(...all.map((c) => c.maxErr)).toFixed(4) + ' m'); ok(all.every((c, i) => Math.hypot(c.st.x - x0[i][0], c.st.z - x0[i][1]) > 0.3), 'Semua pemain bergerak');
+    ok(a.snaps / 7 > 20, 'Laju snapshot', (a.bytes / a.snaps / 1024).toFixed(1) + ' KB per snapshot, sekitar ' + Math.round(a.bytes / a.snaps * 30 / 1024) + ' KB/dtk'); 
+    { const m0 = a.snap.me.am[0]; a.send({ t: 'f', n: 5, y: 0, p: 0, at: a.snap.T, b: 0 }); await wait(200); ok(a.snap.me.am[0] === m0 - 1, 'Tembakan lewat jaringan diterima server', m0 + ' → ' + a.snap.me.am[0]); }
+    a.send({ t: 'm', x: 'halo <b>' }); await wait(120); ok(b.got('chat').some((m) => m.x === 'halo <b>'), 'Obrolan sampai ke pemain lain');
+    a.ws.send('bukan json'); a.ws.send('[]'); a.send({ t: 'c', c: [[a.seq + 1, 1e9, 1, 'x', null]] }); a.send({ t: 'w', w: '__proto__' }); a.send({ t: 'b', i: 'constructor' }); a.send({ t: 'f', y: {}, p: [] }); await wait(200); ok(a.ws.readyState === 1 && (await fetch(`http://localhost:${PORT}/healthz`)).ok, 'Pesan rusak tidak menjatuhkan server');
+    for (const c of all) c.ws.close(); await wait(400); ok((await (await fetch(`http://localhost:${PORT}/api/rooms`)).json()).length === 0, 'Ruang kosong dihapus');
+  } finally { srv.kill(); }
+}
+
+async function rules() {
+  const mk = (mode) => { const r = new Room('T', { mode, bots: false }, () => {}); const ws = () => ({ readyState: 1, out: [], send(s) { this.out.push(JSON.parse(s)); } }); const a = r.join(ws(), 'A', 'blue'), b = r.join(ws(), 'B', 'red'); return { r, a, b }; };
+  const put = (p, x, y, z) => { p.s = newState(x, y, z); p.hist = []; }, adv = async (r, s) => { r.time += s; r.loop(); };
+  { // tembakan & kompensasi lag
+    const { r, a, b } = mk('dm'); clearInterval(r.timer); r.time += 5; put(a, -8, -1.5, 60); put(b, 8, -1.5, 60); a.inv[1] = 'ss2'; a.ammo.ss2 = [30, 90]; a.w = 'ss2'; b.hp = 100; const aim = (dx) => Math.atan2(-(dx), 0.0001) ;
+    const yaw = (x) => Math.atan2(-(x - a.s.x), -(b.s.z - a.s.z)); ok(r.fire(a, { n: 7, y: yaw(8), p: Math.atan2(1.2 - 1.64, 16), at: r.time, b: 0 }) && b.hp < 100, 'Peluru klien mengenai lawan', 'nyawa ' + b.hp); ok(a.ws.out.some((m) => m.t === 'hit'), 'Penembak mendapat konfirmasi kena');
+    // lawan bergerak: posisi lama terlihat 150 ms lalu
+    b.hist = []; const t0 = r.time; for (let i = 0; i <= 10; i++) b.hist.push([t0 + i * 0.033, 8, -1.5, 60 - 4 + i * 0.4, 0, 0]); r.time = t0 + 0.33; b.s.z = 60; a.nextFire = 0; a.burst = 0; const hp = b.hp, zv = 60 - 4 + (0.33 - 0.15) / 0.033 * 0.4; r.fire(a, { n: 9, y: Math.atan2(-(8 - a.s.x), -(zv - a.s.z)), p: Math.atan2(1.2 - 1.64, 16.1), at: r.time - 0.15, b: 0 }); ok(b.hp < hp, 'Kompensasi lag 150 ms', 'nyawa ' + b.hp);
+    a.s.z = b.s.z = 60; b.hist = []; b.hp = 100; b.armor = 0; a.nextFire = 0; a.burst = 0; r.fire(a, { n: 7, y: yaw(8), p: Math.atan2(1.66 - 1.64, 16), at: r.time, b: 0 }); ok(!b.alive && a.k === 1, 'Tembakan kepala melumpuhkan'); r.close();
+  }
+  { // anti kecurangan: 1,2 dtk gerakan dikirim sekaligus
+    const { r, a } = mk('dm'); clearInterval(r.timer); put(a, 0, -1.5, 60); a.budget = 0.35; r.cmds(a, Array.from({ length: 24 }, (_, i) => [i + 1, 50, BTN.F, Math.PI / 2, 0])); const d = Math.hypot(a.s.x, a.s.z - 60); ok(d < 2.2, 'Gerak yang dipercepat ditolak', d.toFixed(2) + ' m, bukan ' + (6 * 1.2).toFixed(1) + ' m'); r.close();
+  }
+  { // pasang & jinakkan
+    const { r, a, b } = mk('bomb'); clearInterval(r.timer); const go = (t) => { for (let i = 0; i < t * 60; i++) { r.last = performance.now() - 1000 / 60; r.loop(); } }; go(8.2); ok(r.phase === 'live', 'Ronde dimulai setelah masa bersiap', r.phase); const c = SITES.A.c; put(b, c[0] + 3, c[1], c[2] + 3); b.inv[5] = true; r.bomb = { st: 'carried', by: b.id }; b.btn = BTN.USE; go(3.4); ok(r.phase === 'planted' && r.bomb.site === 'A', 'Bom terpasang di situs A'); b.btn = 0; put(a, c[0] + 3, c[1], c[2] + 3); a.kit = true; a.btn = BTN.USE; go(4.3); ok(r.bomb.st === 'defused' && r.score.blue === 1, 'Bom dijinakkan dengan kit, biru menang'); a.btn = 0; go(5.2); ok(r.round === 2, 'Ronde berikutnya dimulai'); go(8.1); put(b, c[0] + 3, c[1], c[2] + 3); b.inv[5] = true; r.bomb = { st: 'carried', by: b.id }; b.btn = BTN.USE; go(3.4); b.btn = 0; go(40.2); ok(r.score.red === 1, 'Bom meledak, merah menang'); r.close();
+  }
+  { // pemain keluar saat jeda: bot penggantinya harus punya tugas
+    let salah = 0, err = ''; const ws = () => ({ readyState: 1, send() {}, close() {} });
+    for (let k = 0; k < 6; k++) { const r = new Room('B', { mode: 'bomb' }, () => {}); clearInterval(r.timer); const h = []; for (let i = 0; i < 6; i++) h.push(r.join(ws(), 'P' + i, i % 2 ? 'red' : 'blue')); for (const p of h.slice(1)) r.leave(p); for (const p of r.players.values()) if (p.bot && (!p.bot.site || (p.team === 'blue' && !p.bot.spot))) salah++; try { for (let i = 0; i < 1200; i++) { r.last = performance.now() - 1000 / 60; r.loop(); } } catch (e) { err = e.message; } r.close(); }
+    ok(!salah && !err, 'Bot pengganti saat jeda mendapat tugas', err || salah + ' tanpa tugas');
+  }
+  { // error di satu ruang tidak menjalar
+    let tutup = 0; const r = new Room('E', { mode: 'dm', bots: false }, () => tutup++), ce = console.error; clearInterval(r.timer); r.loop = () => { throw new Error('uji'); }; console.error = () => {}; let lolos = true; try { for (let i = 0; i < 60; i++) r.step(); } catch { lolos = false; } console.error = ce; r.close(); ok(lolos && tutup === 1, 'Error di satu ruang hanya menutup ruang itu');
+  }
+}
+await rules(); await network(); console.log(bad ? `\n${bad} uji gagal` : '\nSemua uji lulus'); process.exit(bad ? 1 : 0);
