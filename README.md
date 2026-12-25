@@ -4,9 +4,9 @@ FPS multiplayer 5 lawan 5 di Gedung Sate, Bandung. Berjalan di browser dengan Th
 
 *A browser-based 5v5 tactical FPS set in Gedung Sate, Bandung. Three.js client, authoritative Node.js + WebSocket server, bots included, fully procedural assets. `npm install && npm start`, then open http://localhost:3456.*
 
-[![Gedung Sate Under Attack](docs/menu.jpg)](teaser/teaser-gedung-sate-ringan.mp4)
+[![Gedung Sate Under Attack](docs/menu.jpg)](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4)
 
-Klik gambar di atas untuk membuka [video teaser](teaser/teaser-gedung-sate-ringan.mp4) (35 detik, 14 MB).
+Klik gambar di atas untuk mengunduh [video teaser](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4) (35 detik, 14 MB).
 
 | | |
 |---|---|
