@@ -6,7 +6,7 @@ FPS multiplayer 5 lawan 5 di Gedung Sate, Bandung, dan Gedung Negara, Sumedang. 
 
 [![Gedung Sate Under Attack](docs/menu.jpg)](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4)
 
-Klik gambar di atas untuk mengunduh [video teaser](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4) (50 detik, 21 MB).
+Klik gambar di atas untuk mengunduh [video teaser](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4) (1 menit, 24 MB) yang menampilkan kedua tempat.
 
 | | |
 |---|---|
@@ -103,7 +103,7 @@ cloudflared tunnel --url http://localhost:3456
 | `public/js/scenes/` | Tampilan khas tiap tempat |
 | `public/assets/probes-*.bin` | Pencahayaan tak langsung hasil bake |
 | `tools/` | `npm run bake` dan `npm test` |
-| `teaser/` | Video teaser. Adegannya diatur di `public/js/teaser.js` dan direkam lewat `/teaser.html` |
+| `teaser/` | Video teaser. Adegannya diatur di `public/js/teaser.js` dan direkam lewat `/teaser.html`, peta demi peta lalu disatukan otomatis |
 
 Server yang menentukan gerak, peluru, dan kerusakan. Klien hanya mengirim input, lalu memprediksi hasilnya supaya terasa langsung. Tembakan dihitung dengan kompensasi lag.
 

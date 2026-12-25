@@ -29,14 +29,22 @@ function music(C, dur) {
   gong(0.02, 0.5); pad(0, 10, [28, 40, 47], 0.06, 140, 1100); [[2, 76], [2.5, 71], [3, 67], [3.5, 65], [4, 64], [4.5, 67], [5, 71], [5.5, 72], [6, 76], [6.25, 72], [6.5, 71], [6.75, 67], [7, 65], [7.25, 64], [7.5, 65], [7.75, 67], [8, 76], [8.25, 72], [8.5, 71], [8.75, 67], [9, 76], [9.25, 72], [9.5, 71], [9.75, 67]].forEach(([t, m], i) => { pluck(t, m, 0.42, i % 2 ? 0.35 : -0.35); if (t >= 6) pluck(t, m - 12, 0.26, i % 2 ? -0.2 : 0.2); });
   suling(1.6, 83, 1.9, 0.12, 84); suling(3.6, 79, 0.8, 0.12); suling(4.4, 77, 0.6, 0.12); suling(5, 76, 1.7, 0.13, 77); gong(6, 0.4); for (const t of [6, 7, 8, 8.5, 9, 9.25, 9.5, 9.625, 9.75, 9.875]) drum(t, 0.3 + (t - 6) * 0.13); noise(bus(0.3, 0, 0.4), 7.9, 'bandpass', 300, 5200, 0.9, 2.0, 0.6, 0.08);
   // 10–32 pertempuran: 11 birama; birama ke-4 menipis saat isi peluru, ke-7 melambat di tangga
-  const OST = [[64, 76, 71, 72, 71, 67, 65, 67, 64, 76, 72, 71, 67, 71, 67, 65], [64, 71, 76, 71, 77, 76, 72, 71, 65, 72, 77, 76, 72, 71, 67, 65]], ROOT = [28, 28, 29, 28, 31, 28, 29, 28, 28, 29, 31];
-  for (let b = 0; b < 11; b++) { const t = 10 + b * 2, rt = ROOT[b], thin = b === 3, half = b === 6; if (b % 2 === 0 && !half) gong(t, 0.34, rt);
+  const OST = [[64, 76, 71, 72, 71, 67, 65, 67, 64, 76, 72, 71, 67, 71, 67, 65], [64, 71, 76, 71, 77, 76, 72, 71, 65, 72, 77, 76, 72, 71, 67, 65]], ROOT = [28, 28, 29, 28, 31, 28, 29, 28, 28, 29, 31, 28, 31, 29, 28];
+  for (let b = 0; b < 15; b++) { const t = (b < 11 ? 10 : 14) + b * 2, // birama 12–15 mengiringi babak Sumedang (36–44)
+      rt = ROOT[b], thin = b === 3, half = b === 6; if (b % 2 === 0 && !half) gong(t, 0.34, rt);
     if (thin) { pad(t, 2, [rt, rt + 7], 0.05, 200, 900); for (let i = 0; i < 4; i++) { drum(t + i * 0.5, 0.42, 46); drum(t + i * 0.5 + 0.17, 0.26, 44); } noise(bus(0.3, 0, 0.35), t + 0.9, 'bandpass', 300, 5600, 0.9, 1, 0.6, 0.06); }
     for (let i = 0; i < 16; i++) { const q = t + i * 0.125; tick(q, i % 2 ? 0.09 : 0.16, 0.25); if (thin) continue; if ((half ? [0, 10] : [0, 3, 6, 8, 11, 14]).includes(i)) drum(q, i % 8 ? 0.62 : 0.85); if (half ? i === 8 : i === 4 || i === 12) noise(bus(0.42, 0, 0.35), q, 'bandpass', 2400, 900, 0.7, 0.001, 0.9, 0.17); if (!half && [2, 5, 7, 10, 13, 15].includes(i)) kendang(q, 0.4, i % 3 ? 210 : 290, i % 2 ? 0.45 : -0.45); if (!half || i % 2 === 0) pluck(q, OST[b > 6 ? 1 : 0][i], 0.3, i % 2 ? 0.4 : -0.4);
       if (i % 2 === 0) { const s = C.createBiquadFilter(); s.type = 'lowpass'; s.frequency.value = half ? 420 : 520 + b * 70; s.connect(bus(0.3, 0, 0.05)); const m = HZ(rt + (i === 14 ? 12 : 0)); osc(s, q, 'sawtooth', m, m, 0.004, 0.9, 0.19); } } }
   // hentakan tepat pada pergantian adegan
-  for (const [t, r] of [[10, 28], [12, 28], [15, 29], [18, 31], [19, 31], [21, 28], [24, 28], [27, 28], [30, 31], [31, 29]]) stab(t, [r + 24, r + 31, r + 36], 0.17);
+  for (const [t, r] of [[10, 28], [12, 28], [15, 29], [18, 31], [19, 31], [21, 28], [24, 28], [27, 28], [30, 31], [31, 29], [36, 28], [38, 31], [40, 29], [42, 28]]) stab(t, [r + 24, r + 31, r + 36], 0.17);
   suling(12, 88, 0.9, 0.09, 86); suling(13, 84, 0.9, 0.09); suling(16.1, 83, 1.7, 0.1, 84); suling(21.1, 88, 1.1, 0.1, 89); suling(22.3, 84, 0.7, 0.1); suling(23, 83, 0.9, 0.1); suling(26, 79, 0.9, 0.09, 77); suling(28, 83, 0.45, 0.09); suling(28.5, 84, 0.45, 0.09); suling(29, 88, 0.95, 0.1, 86);
+  // 32–36 pembuka Sumedang: kecapi dan suling
+  gong(32, 0.5); pad(32, 4, [28, 40, 47], 0.06, 160, 1000); [[32.5, 76], [33, 71], [33.5, 72], [34, 71], [34.25, 67], [34.5, 65], [34.75, 67], [35, 76], [35.25, 72], [35.5, 71], [35.75, 67]].forEach(([t, m], i) => { pluck(t, m, 0.42, i % 2 ? 0.35 : -0.35); pluck(t, m - 12, 0.22, 0); }); suling(32.3, 83, 1.3, 0.12, 84); suling(33.7, 79, 0.6, 0.12); suling(34.4, 76, 1.3, 0.13, 77); for (const t of [34, 35, 35.5, 35.75, 35.875]) drum(t, 0.35 + (t - 34) * 0.2); noise(bus(0.28, 0, 0.4), 34.4, 'bandpass', 300, 5200, 0.9, 1.5, 0.6, 0.08);
+  suling(38.1, 88, 1, 0.09, 89); suling(39.2, 84, 0.7, 0.09); suling(42.1, 83, 1.5, 0.1, 84);
+  // sisanya ditulis dengan waktu lama (32–50) lalu digeser 12 detik
+  const G = (f) => (t, ...a) => f(t + 12, ...a); closing(G(gong), G(pad), G(drum), G(tick), G(suling), G(stab), G(pluck), (dst, t, ...a) => noise(dst, t + 12, ...a), bus);
+}
+function closing(gong, pad, drum, tick, suling, stab, pluck, noise, bus) {
   // 32–39 bom, denyutnya makin rapat
   gong(32, 0.4); pad(32, 6.8, [28, 29], 0.07, 110, 800); for (let t = 32.5; t < 36; t += BEAT * 2) { drum(t, 0.55, 46); drum(t + 0.2, 0.35, 44); } for (let t = 36; t < 38.3; t += BEAT) { drum(t, 0.55, 48); drum(t + 0.17, 0.35, 45); } for (let t = 36; t < 38; t += 0.25) tick(t, 0.14, t * 4 % 2 ? 0.3 : -0.3); suling(34, 77, 1.7, 0.08, 76); noise(bus(0.36, 0, 0.3), 36.8, 'bandpass', 250, 6500, 0.8, 1.95, 0.7, 0.03);
   // 39–43 sesudah ledakan, 43 judul
