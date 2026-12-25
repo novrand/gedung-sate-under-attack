@@ -6,7 +6,7 @@ FPS multiplayer 5 lawan 5 di Gedung Sate, Bandung. Berjalan di browser dengan Th
 
 [![Gedung Sate Under Attack](docs/menu.jpg)](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4)
 
-Klik gambar di atas untuk mengunduh [video teaser](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4) (35 detik, 14 MB).
+Klik gambar di atas untuk mengunduh [video teaser](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4) (50 detik, 21 MB).
 
 | | |
 |---|---|
