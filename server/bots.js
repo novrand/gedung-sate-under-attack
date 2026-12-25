@@ -25,9 +25,9 @@ export class Bot {
   shop() {
     const p = this.p, r = this.r; if (this.bought || !p.alive || r.mode !== 'bomb') return; this.bought = true;
     const has = p.inv[1], m = () => p.money;
-    if (r.round === 1 || r.round === 8) { if (Math.random() < 0.6) r.buy(p, 'armor'); else if (Math.random() < 0.5) r.buy(p, 'deagle'); return; }
-    const rifle = p.team === 'red' ? 'ak47' : 'ss2';
-    if (!has) { if (m() >= 5800 && Math.random() < 0.3) r.buy(p, 'spr3'); else if (m() >= WEAPONS[rifle].price + 650) r.buy(p, rifle); else if (m() >= 2200) r.buy(p, Math.random() < 0.7 ? 'pm3' : 'm870'); }
+    if (r.round === 1 || r.round === 8) { if (Math.random() < 0.6) r.buy(p, 'armor'); else if (Math.random() < 0.5) r.buy(p, 'g2e'); return; }
+    const rifle = p.team === 'red' ? 'ss1' : 'ss2';
+    if (!has) { if (m() >= 5800 && Math.random() < 0.3) r.buy(p, 'spr3'); else if (m() >= WEAPONS[rifle].price + 650) r.buy(p, rifle); else if (m() >= 2200) r.buy(p, Math.random() < 0.7 ? 'pm3' : 'sg1'); }
     if (m() >= 1000) r.buy(p, 'helmet'); else if (m() >= 650) r.buy(p, 'armor');
     if (p.team === 'blue' && m() >= 400) r.buy(p, 'kit'); if (m() >= 300) r.buy(p, 'he'); if (m() >= 300 && Math.random() < 0.5) r.buy(p, 'smoke'); if (m() >= 200 && Math.random() < 0.6) r.buy(p, 'flash');
   }

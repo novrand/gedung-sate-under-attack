@@ -114,7 +114,7 @@ export class Room {
       for (const c of this.map.DM_SPAWNS) { let m = 60; for (const e of en) m = Math.min(m, Math.hypot(e.s.x - c[0], e.s.y - c[1], e.s.z - c[2])); m += Math.random() * 18; if (m > bd) { bd = m; q = [...c, Math.atan2(c[0], c[2])]; } }
     } else { const l = this.map.SPAWNS[p.team]; q = l[this.team(p.team).indexOf(p) % l.length]; }
     p.s = newState(q[0], q[1], q[2]); p.yaw = q[3]; p.pitch = 0; p.hp = 100; p.alive = true; p.hist = []; p.act = null; p.reloadAt = 0; p.nextFire = 0; p.respawn = 0; p.dmg = new Map(); p.prot = this.mode === 'dm' ? this.time + 2 : 0; p.budget = 0.3;
-    if (this.mode === 'dm') { p.armor = 100; p.helmet = true; if (!p.inv[1]) { p.inv[1] = p.want || (p.bot ? ['ss2', 'ak47', 'pm3', 'm870', 'spr3'][Math.floor(Math.random() * 5)] : p.team === 'red' ? 'ak47' : 'ss2'); } p.inv[4] = ['he']; }
+    if (this.mode === 'dm') { p.armor = 100; p.helmet = true; if (!p.inv[1]) { p.inv[1] = p.want || (p.bot ? ['ss2', 'ss1', 'pm3', 'sg1', 'spr3'][Math.floor(Math.random() * 5)] : p.team === 'red' ? 'ss1' : 'ss2'); } p.inv[4] = ['he']; }
     for (const s of [1, 2]) if (p.inv[s]) p.ammo[p.inv[s]] = [WEAPONS[p.inv[s]].mag, WEAPONS[p.inv[s]].reserve];
     p.w = p.best(); if (p.bot) p.bot.reset();
     this.send(p, { t: 'spawn', x: q[0], y: q[1], z: q[2], yaw: q[3] }); this.dirty = true;

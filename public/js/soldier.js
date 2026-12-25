@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sdfMesh } from './sdf.js';
+import { boot, mirror } from './boots.js';
 import { gi, tex, at, cbox, cyl } from './gfx.js';
 import { makeGun, moveGun } from './guns.js';
 import { Ragdoll } from './ragdoll.js';
@@ -26,7 +27,7 @@ function build(team) {
   // lengan
   for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const p = (t) => [J['arm' + n][0] + s * AD[0] * t, J['arm' + n][1] + AD[1] * t, 0.015]; ell('arm' + n, p(0), [0.078, 0.075, 0.078], c.u, 0.05); cap('arm' + n, p(0.02), p(UA), 0.068, 0.06, c.u, 0.04); ell('fore' + n, p(UA), [0.062, 0.062, 0.064], c.u2, 0.03); cap('fore' + n, p(UA), p(UA + FA - 0.05), 0.06, 0.05, c.u, 0.03); cap('hand' + n, p(UA + FA - 0.04), p(UA + FA + 0.005), 0.038, 0.036, gl, 0.015, { pri: 0.006 }); ell('hand' + n, p(UA + FA + 0.05), [0.034, 0.05, 0.043], gl, 0.02); cap('hand' + n, p(UA + FA + 0.07), p(UA + FA + 0.11), 0.03, 0.022, gl, 0.02); cap('hand' + n, [p(UA + FA + 0.03)[0], p(UA + FA + 0.03)[1], -0.02], [p(UA + FA + 0.075)[0], p(UA + FA + 0.075)[1], -0.045], 0.014, 0.012, gl, 0.012); }
   // kaki
-  for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const x = s * 0.105, q = s * 0.115; cap('thigh' + n, [x, 0.9, 0.005], [q, 0.54, 0], 0.104, 0.082, c.u, 0.04); box('thigh' + n, [s * 0.185, 0.74, 0.0], [0.028, 0.075, 0.062], 0.015, c.u2, 0.02); ell('shin' + n, [q, 0.5, -0.005], [0.066, 0.075, 0.07], c.u, 0.03); box('shin' + n, [q, 0.505, -0.062], [0.05, 0.068, 0.02], 0.016, bl, 0.008, { pri: 0.006 }); cap('shin' + n, [q, 0.48, 0.008], [s * 0.12, 0.27, 0.018], 0.078, 0.076, c.u, 0.03); cap('shin' + n, [s * 0.12, 0.27, 0.02], [s * 0.12, 0.1, 0.025], 0.057, 0.05, bl, 0.012, { pri: 0.004 }); cap('foot' + n, [s * 0.12, 0.06, 0.045], [s * 0.123, 0.045, -0.1], 0.047, 0.041, bl, 0.03); box('foot' + n, [s * 0.121, 0.016, -0.03], [0.047, 0.016, 0.125], 0.012, [0.02, 0.02, 0.02], 0.006, { pri: 0.003 }); }
+  for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const x = s * 0.105, q = s * 0.115; cap('thigh' + n, [x, 0.9, 0.005], [q, 0.54, 0], 0.104, 0.082, c.u, 0.04); box('thigh' + n, [s * 0.185, 0.74, 0.0], [0.028, 0.075, 0.062], 0.015, c.u2, 0.02); ell('shin' + n, [q, 0.5, -0.005], [0.066, 0.075, 0.07], c.u, 0.03); box('shin' + n, [q, 0.505, -0.062], [0.05, 0.068, 0.02], 0.016, bl, 0.008, { pri: 0.006 }); cap('shin' + n, [q, 0.48, 0.008], [s * 0.12, 0.27, 0.018], 0.078, 0.076, c.u, 0.03); }
   const body = sdfMesh(P, [-0.62, -0.01, -0.24], [0.62, 1.86, 0.24], 0.0138, { bones: true });
   // perlengkapan kaku
   const R = []; const add = (bone, col, ...gs) => { for (let g of gs) { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); const n = g.attributes.position.count, cl = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { cl.set(col, i * 3); si[i * 4] = BI[bone]; sw[i * 4] = 1; } g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); R.push(g); } };
@@ -36,6 +37,9 @@ function build(team) {
   add('chest', v2, at(rb(0.24, 0.27, 0.1, 0.02), 0, 1.27, 0.2), at(rb(0.17, 0.12, 0.05, 0.015), 0, 1.22, 0.265)); add('chest', blk, at(rb(0.05, 0.11, 0.035), -0.15, 1.38, 0.17), at(cyl(0.004, 0.006, 0.3, 6), -0.16, 1.58, 0.175)); add('spine', v2, at(rb(0.05, 0.12, 0.1), -0.185, 1.09, 0.02), at(rb(0.05, 0.12, 0.1), 0.185, 1.09, 0.02));
   add('thighR', blk, at(rb(0.035, 0.13, 0.06), 0.215, 0.76, -0.01), at(rb(0.03, 0.06, 0.035), 0.225, 0.85, 0.02, 0, 0.2)); for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const p = (t) => [J['arm' + n][0] + s * AD[0] * t, J['arm' + n][1] + AD[1] * t, 0.015]; add('arm' + n, c.a, at(cyl(0.069, 0.067, 0.05, 14, true), ...p(0.12), 0, 0, s * 0.6435)); }
   add('head', blk, at(rb(0.05, 0.035, 0.022), 0, 1.745, -0.128, 0, -0.25), at(rb(0.17, 0.05, 0.03, 0.012), 0, 1.772, -0.105, 0, -0.55), at(rb(0.012, 0.025, 0.12), 0.119, 1.71, 0.0), at(rb(0.012, 0.025, 0.12), -0.119, 1.71, 0.0)); add('head', [0.012, 0.02, 0.028], at(rb(0.155, 0.038, 0.012, 0.005), 0, 1.777, -0.122, 0, -0.55)); for (const s of [-1, 1]) add('head', blk, at(cyl(0.036, 0.036, 0.03, 14), s * 0.112, 1.65, 0.012, 0, 0, PI / 2)); add('head', blk, at(cyl(0.004, 0.004, 0.1, 6), -0.075, 1.6, -0.075, 0.6, PI / 2.2));
+  // sepatu; uv satu titik supaya motif kain loreng tidak ikut menempel di kulit sepatu
+  const plain = (g) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.31, 0.62); return g; };
+  const right = boot(BI.shinR, BI.footR); for (const q of [mirror(right, { [BI.shinR]: BI.shinL, [BI.footR]: BI.footL }), right]) { for (const [b, col, g] of q.R) add(BN[b], col, plain(g)); R.push(...q.skin.map(plain)); }
   const g = mergeGeometries([body, ...R]); g.computeBoundingSphere(); return g;
 }
 const geos = {}; let mat = null;
@@ -67,7 +71,7 @@ export class Soldier {
   }
   setTeam(t) { if (t === this.team) return; this.mesh.geometry = soldierGeo(t); this.team = t; }
   setWeapon(w) { if (this.w === w) return; if (this.w) this.dr = 0; this.w = w; this.gunH.clear(); this.gun = makeGun(w); this.gunH.add(this.gun); this.rT = -1; this.pump = 0; }
-  fire() { this.kick = 1; this.hot = 0; const I = this.gun?.userData || {}; this.hP.v += I.pistol ? 0.35 : 0.5; if (I.pump || I.bolt) this.pump = 1; if (I.knife) this.sl = 1; }
+  fire() { this.kick = 1; this.hot = 0; const I = this.gun?.userData || {}; this.hP.v += I.pistol ? 0.35 : 0.5; if (I.bolt) this.pump = 1; if (I.knife) this.sl = 1; }
   throwN() { this.th = 1; }
   // tersentak: d = arah peluru di dunia [x,z], j = kekuatan, bagian: 'head' | 'legs' | lainnya
   hit(d, j = 1, part) { if (this.dead) return; const c = Math.cos(this.yaw || 0), s = Math.sin(this.yaw || 0), lx = d[0] * c - d[1] * s, lz = d[0] * s + d[1] * c, k = part === 'legs' ? 0.35 : 1; this.hP.v += lz * 6.6 * j * k; this.hR.v -= lx * 6.2 * j * k; this.hY.v += (Math.random() < 0.5 ? -1 : 1) * 4 * j * k; this.hH.v += (part === 'head' ? 13 : 4) * j * (lz >= 0 ? 1 : -1); this.sDip.v -= (part === 'legs' ? 2.4 : 1.1) * j; }
@@ -136,15 +140,15 @@ export class Soldier {
     const e = RT.e ||= new THREE.Euler(); e.set(pit + this.rl * 0.3 - this.ac * 0.9 + this.kick * 0.06 - dr * 0.9 - this.low * 0.42 + hp * 0.5 + jolt * 0.05 - pp * 0.05, (I.pistol ? 0 : 0.02) + this.low * 0.34 + gx * 1.5 + swing * 0.8, this.rl * (R && R.rack > 0.3 ? -0.3 : 0.42) - m.roll * 0.4 + m.hr * 0.3, 'YXZ'); q0.setFromEuler(e); a.set(0, eh - 0.08, 0.02); pv.sub(a).applyQuaternion(q0).add(a); pv.y -= 0.05 * this.rl + 0.42 * this.ac + dr * 0.16 + this.low * 0.07 - jolt * 0.012; pv.z += this.kick * 0.045 + this.rl * 0.03 - swing * 0.2; pv.x -= swing * 0.16 + this.low * 0.02;
     // lempar granat: lengan mengayun dari belakang kepala ke depan
     if (this.th > 0) { const u = 1 - this.th, q = u < 0.45 ? sm(u, 0, 0.45) : 1 - sm(u, 0.45, 0.7), f = sm(u, 0.4, 0.62) * (1 - sm(u, 0.72, 1)); pv.x += q * 0.16; pv.y += q * 0.26 + f * 0.16; pv.z += q * 0.46 - f * 0.24; } if (this.gun && I.nade) this.gun.visible = !(this.th > 0 && this.th < 0.45);
-    this.gunH.position.copy(pv); this.gunH.quaternion.copy(q0); if (this.gun) moveGun(this.gun, R?.mag, R ? R.show : !I.pump, R ? R.slide : I.pistol ? this.kick * this.kick : pp, R ? R.bolt : pp);
-    const G = (o) => new V(o[0], o[1], o[2]).applyQuaternion(this.gunH.quaternion).add(pv), RH = R?.right ? G([0.008 + (R.right[0] - 0.008) * R.rack, -0.03 + (R.right[1] + 0.03) * R.rack, 0.03 + (R.right[2] - 0.03) * R.rack]) : G([0.008, -0.03, 0.03]), LH = R ? G(R.hand) : I.l ? G(I.l) : new V(-0.2 - sway * 0.04, eh - 0.42, -0.2 + sway * 0.14); if (I.pump && pp && !R) LH.add(d.set(0, 0, pp * 0.09).applyQuaternion(this.gunH.quaternion)); const bk = R ? R.bolt : pp; if (I.bolt && bk) RH.add(d.set(0.045 * bk, 0.09 * bk, bk * 0.07).applyQuaternion(this.gunH.quaternion));
+    this.gunH.position.copy(pv); this.gunH.quaternion.copy(q0); if (this.gun) moveGun(this.gun, R?.mag, R ? R.show : !I.shells, R ? R.slide : I.pistol || I.auto ? this.kick * this.kick : pp, R ? R.bolt : pp);
+    const G = (o) => new V(o[0], o[1], o[2]).applyQuaternion(this.gunH.quaternion).add(pv), RH = R?.right ? G([0.008 + (R.right[0] - 0.008) * R.rack, -0.03 + (R.right[1] + 0.03) * R.rack, 0.03 + (R.right[2] - 0.03) * R.rack]) : G([0.008, -0.03, 0.03]), LH = R ? G(R.hand) : I.l ? G(I.l) : new V(-0.2 - sway * 0.04, eh - 0.42, -0.2 + sway * 0.14); const bk = R ? R.bolt : pp; if (I.bolt && bk) RH.add(d.set(0.045 * bk, 0.09 * bk, bk * 0.07).applyQuaternion(this.gunH.quaternion));
     this.arm('R', RH, new V(0.75, -0.9 + this.th * 0.6, 0.35)); this.arm('L', LH, new V(-0.65, -1, 0.1));
   }
   // ── tubuh jatuh ──
   fall(p) {
     const B = this.b, P = [], w = (n, x = 0, y = 0, z = 0) => { const q = new V(x, y, z).applyMatrix4(B[n].matrixWorld); return [q.x, q.y, q.z]; }; this.g.updateMatrixWorld(true);
     P[0] = w('hips'); P[1] = w('chest', 0, 0.2, 0); P[2] = w('head', 0, 0.13, 0); for (const [i, n] of [[0, 'L'], [1, 'R']]) { P[3 + i] = w('arm' + n); P[5 + i] = w('fore' + n); P[7 + i] = w('hand' + n); P[9 + i] = w('thigh' + n); P[11 + i] = w('shin' + n); P[13 + i] = w('foot' + n); } P[15] = w('chest', 0, 0.0, 0.2); P[16] = w('chest', 0, -0.05, -0.16); const I = this.gun?.userData || {}, m = this.gunH.matrixWorld, L = I.pistol || I.nade || I.knife ? 0.09 : 0.34; for (const z of [-L, L * 0.6]) { const q = new V(0, 0.03, z).applyMatrix4(m); P.push([q.x, q.y, q.z]); }
-    this.gl = L; this.live0 = BN.map((n) => B[n].quaternion.clone()); this.hip0 = B.hips.position.clone(); this.gun0 = [this.gunH.position.clone(), this.gunH.quaternion.clone()]; if (this.gun) { this.gun.visible = true; moveGun(this.gun, null, !I.pump, 0, 0); }
+    this.gl = L; this.live0 = BN.map((n) => B[n].quaternion.clone()); this.hip0 = B.hips.position.clone(); this.gun0 = [this.gunH.position.clone(), this.gunH.quaternion.clone()]; if (this.gun) { this.gun.visible = true; moveGun(this.gun, null, !I.shells, 0, 0); }
     const r = this.rag = new Ragdoll(Soldier.world, P, [this.vx * 0.85, 0, this.vz * 0.85], [p.x, p.z], p.y), h = this.how; if (typeof h === 'number') { const y = p.yaw, q = Math.random() - 0.5; r.push([Math.sin(y) * h + q * 0.5, 0.1, Math.cos(y) * h - q * 0.5], P[1], 2.6); } else if (h.c) r.blast(h.c, h.j || 8); else r.push(h.d, h.at, h.j || 3);
     for (const i of [17, 18]) { r.v[i * 3] += (Math.random() - 0.5) * 1.4; r.v[i * 3 + 1] += 0.6 + Math.random() * 0.8; r.v[i * 3 + 2] += (Math.random() - 0.5) * 1.4; } // senjata terlepas dari tangan
   }

@@ -3,7 +3,7 @@ import { WEAPONS, GEAR } from '/shared/weapons.js';
 import { MAP, boxes, SITES, zoneAt } from '/shared/map.js';
 const $ = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), TN = { red: 'MERAH', blue: 'BIRU' };
 export { $, esc, TN };
-const BUY = [['Pistol', ['g2', 'deagle']], ['Senapan', ['pm3', 'm870', 'ss2', 'ak47', 'spr3']], ['Granat', ['he', 'flash', 'smoke']], ['Perlengkapan', ['armor', 'helmet', 'kit']]];
+const BUY = [['Pistol', ['g2', 'g2e']], ['Senapan', ['pm3', 'sg1', 'ss2', 'ss1', 'spr3']], ['Granat', ['he', 'flash', 'smoke']], ['Perlengkapan', ['armor', 'helmet', 'kit']]];
 const mmss = (t) => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 export class Hud {
   constructor(g, ic) { this.g = g; this.ic = ic; this.mk = {}; this.c = {}; this.radar = $('radar').getContext('2d'); this.maps = MAP.RADAR.lv.map((l) => this.floor(l)); this.buyOpen = false; this.buildBuy(); }

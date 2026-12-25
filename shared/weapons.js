@@ -1,16 +1,16 @@
 // Data senjata & rumus tembakan — dipakai server (otoritatif) dan klien (prediksi).
 export const WEAPONS = {
-  knife: { id: 'knife', name: 'Pisau Komando', slot: 3, type: 'melee', price: 0, dmg: 45, rate: 0.5, range: 2.1, speed: 6.2, reward: 1500, armorPen: 0.85 },
+  knife: { id: 'knife', name: 'Sangkur S1', slot: 3, type: 'melee', price: 0, dmg: 45, rate: 0.5, range: 2.1, speed: 6.2, reward: 1500, armorPen: 0.85 },
   g2:    { id: 'g2', name: 'Pindad G2 Combat', slot: 2, type: 'pistol', price: 200, dmg: 29, head: 4, rate: 0.14, mag: 15, reserve: 60, reload: 2.1, spread: 0.006, move: 0.022, rise: 0.012, sway: 0.003, armorPen: 0.55, falloff: 0.86, speed: 6.0, reward: 300, semi: true },
-  deagle:{ id: 'deagle', name: 'Desert Eagle', slot: 2, type: 'pistol', price: 700, dmg: 56, head: 4, rate: 0.26, mag: 7, reserve: 35, reload: 2.2, spread: 0.006, move: 0.05, rise: 0.045, sway: 0.008, armorPen: 0.93, falloff: 0.88, speed: 5.8, reward: 300, semi: true },
+  g2e:   { id: 'g2e', name: 'Pindad G2 Elite', slot: 2, type: 'pistol', price: 500, dmg: 34, head: 4, rate: 0.15, mag: 15, reserve: 60, reload: 2.1, spread: 0.004, move: 0.022, rise: 0.014, sway: 0.003, armorPen: 0.66, falloff: 0.9, speed: 6.0, reward: 300, semi: true },
   pm3:   { id: 'pm3', name: 'Pindad PM3', slot: 1, type: 'smg', price: 1500, dmg: 27, head: 4, rate: 0.075, mag: 30, reserve: 120, reload: 2.4, spread: 0.011, move: 0.016, rise: 0.0085, sway: 0.006, armorPen: 0.6, falloff: 0.82, speed: 5.9, reward: 600 },
-  m870:  { id: 'm870', name: 'Remington 870', slot: 1, type: 'shotgun', price: 1200, dmg: 20, head: 2, pellets: 9, rate: 0.88, mag: 8, reserve: 32, reload: 3.2, spread: 0.045, move: 0.012, rise: 0.06, sway: 0.01, armorPen: 0.6, falloff: 0.62, speed: 5.5, reward: 900, semi: true },
+  sg1:   { id: 'sg1', name: 'Pindad SG-1', slot: 1, type: 'shotgun', price: 1400, dmg: 16, head: 2, pellets: 9, rate: 0.48, mag: 5, reserve: 30, reload: 3.0, spread: 0.043, move: 0.012, rise: 0.05, sway: 0.01, armorPen: 0.6, falloff: 0.62, speed: 5.6, reward: 900, semi: true },
   ss2:   { id: 'ss2', name: 'Pindad SS2-V5', slot: 1, type: 'rifle', price: 2900, dmg: 32, head: 4, rate: 0.088, mag: 30, reserve: 90, reload: 2.6, spread: 0.0035, move: 0.035, rise: 0.0105, sway: 0.0065, armorPen: 0.72, falloff: 0.97, speed: 5.6, reward: 300 },
-  ak47:  { id: 'ak47', name: 'AK-47', slot: 1, type: 'rifle', price: 2700, dmg: 36, head: 4, rate: 0.1, mag: 30, reserve: 90, reload: 2.5, spread: 0.0045, move: 0.04, rise: 0.0135, sway: 0.0085, armorPen: 0.78, falloff: 0.98, speed: 5.5, reward: 300 },
+  ss1:   { id: 'ss1', name: 'Pindad SS1-V2', slot: 1, type: 'rifle', price: 2700, dmg: 34, head: 4, rate: 0.094, mag: 30, reserve: 90, reload: 2.5, spread: 0.004, move: 0.037, rise: 0.012, sway: 0.0078, armorPen: 0.75, falloff: 0.975, speed: 5.5, reward: 300 },
   spr3:  { id: 'spr3', name: 'Pindad SPR-3', slot: 1, type: 'sniper', price: 4750, dmg: 115, head: 4, rate: 1.4, mag: 5, reserve: 25, reload: 3.4, spread: 0.05, scopedSpread: 0.0006, move: 0.09, rise: 0.05, sway: 0.004, armorPen: 0.97, falloff: 0.99, speed: 5.0, reward: 100, semi: true, scope: true },
-  he:    { id: 'he', name: 'Granat HE', slot: 4, type: 'nade', price: 300, rate: 0.8, speed: 6.0, reward: 300 },
-  flash: { id: 'flash', name: 'Granat Kilat', slot: 4, type: 'nade', price: 200, rate: 0.8, speed: 6.0, max: 2, reward: 300 },
-  smoke: { id: 'smoke', name: 'Granat Asap', slot: 4, type: 'nade', price: 300, rate: 0.8, speed: 6.0, reward: 300 },
+  he:    { id: 'he', name: 'Granat GT5-PE', slot: 4, type: 'nade', price: 300, rate: 0.8, speed: 6.0, reward: 300 },
+  flash: { id: 'flash', name: 'Kilat GT5-FB', slot: 4, type: 'nade', price: 200, rate: 0.8, speed: 6.0, max: 2, reward: 300 },
+  smoke: { id: 'smoke', name: 'Asap GT6-AS', slot: 4, type: 'nade', price: 300, rate: 0.8, speed: 6.0, reward: 300 },
   c4:    { id: 'c4', name: 'Bom C4', slot: 5, type: 'c4', price: 0, rate: 1, speed: 6.0, reward: 0 },
 };
 export const WLIST = Object.keys(WEAPONS);
