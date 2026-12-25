@@ -95,6 +95,8 @@ Server yang menentukan gerak, peluru, dan kerusakan. Klien hanya mengirim input,
 
 Mengubah senjata: `shared/weapons.js`. Mengubah tembok atau lampu: `shared/map.js`, lalu jalankan `npm run bake` supaya cahaya di dalam gedung ikut berubah. Arah dan warna matahari (`SUN`, `SUNC`) ada di berkas yang sama dan juga perlu `npm run bake`. Awan dan gunung: `public/js/sky.js`. Potret dan ikon senjata di HUD difoto dari model 3D saat memuat: `public/js/icons.js`. Lama ronde, uang, dan jumlah pemain ada di bagian atas `server/room.js`.
 
+Gerakan prajurit: `public/js/soldier.js` (langkah, bobot badan, reaksi tertembak), `public/js/ragdoll.js` (tubuh jatuh), dan `public/js/reload.js` (urutan isi peluru). Semuanya hanya tampilan di klien; area kena tembakan tetap dihitung server di `shared/physics.js`.
+
 ## Batasan
 
 - Posisi semua pemain dikirim ke semua klien, jadi cheat tembus tembok masih mungkin. Speedhack dan kerusakan palsu ditolak server.

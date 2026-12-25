@@ -7,6 +7,7 @@ const V = THREE.Vector3, PI = Math.PI, $ = (i) => document.getElementById(i), le
 const view = new View($('c'), QUALITY.high); await loadProbes(); const scn = buildWorld(view.scene, view.q), world = new World(boxes), fx = new FX(view, false, world), vm = new ViewModel(view, view.scene.environment); vm.setTeam('red'); const ic = makeIcons(view), IM = {}; for (const k in ic.w) { IM[k] = new Image(); IM[k].src = ic.w[k]; }
 const o = $('o').getContext('2d'), F = 'Bahnschrift, "Barlow Condensed", "Arial Narrow", sans-serif', GOLD = '#f2b233', PAPER = '#f7eeda', INK = '#17130c'; const cam = view.cam;
 const bomb = makeGun('c4'); view.scene.add(bomb); bomb.visible = false;
+Soldier.world = world;
 const gy = (x, y, z) => { const h = world.ray(x, y + 1.2, z, 0, -1, 0, 9); return h ? y + 1.2 - h.t : y; };
 let T = 0, SFX = [], shake = 0, act = [], fps = null, scope = 0, hitT = -9, feed = [], flash = 0; const snd = (k, ...a) => SFX.push([T, k, a, [cam.position.x, cam.position.y, cam.position.z, cam.rotation.y]]);
 class Act {
