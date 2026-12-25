@@ -77,7 +77,7 @@ export class Soldier {
   hit(d, j = 1, part) { if (this.dead) return; const c = Math.cos(this.yaw || 0), s = Math.sin(this.yaw || 0), lx = d[0] * c - d[1] * s, lz = d[0] * s + d[1] * c, k = part === 'legs' ? 0.35 : 1; this.hP.v += lz * 6.6 * j * k; this.hR.v -= lx * 6.2 * j * k; this.hY.v += (Math.random() < 0.5 ? -1 : 1) * 4 * j * k; this.hH.v += (part === 'head' ? 13 : 4) * j * (lz >= 0 ? 1 : -1); this.sDip.v -= (part === 'legs' ? 2.4 : 1.1) * j; }
   // h: 1 | -1 (belakang | depan) atau { d:[x,y,z] arah, at:[x,y,z] titik kena, j: tenaga } atau { c:[x,y,z] pusat ledakan, j }
   die(h = 1) { this.dead = 0.0001; this.how = h; this.rag = null; }
-  revive() { this.dead = 0; this.rag = null; this.px = undefined; this.sDip.x = this.sDip.v = this.hP.x = this.hP.v = this.hR.x = this.hR.v = this.hY.x = this.hY.v = this.hH.x = this.hH.v = 0; for (const n of BN) { const j = J[n], p = PAR[n]; if (n !== 'hips') this.b[n].position.set(j[0] - J[p][0], j[1] - J[p][1], j[2] - J[p][2]); } }
+  revive() { this.gunH.visible = true; this.dead = 0; this.rag = null; this.px = undefined; this.sDip.x = this.sDip.v = this.hP.x = this.hP.v = this.hR.x = this.hR.v = this.hY.x = this.hY.v = this.hH.x = this.hH.v = 0; for (const n of BN) { const j = J[n], p = PAR[n]; if (n !== 'hips') this.b[n].position.set(j[0] - J[p][0], j[1] - J[p][1], j[2] - J[p][2]); } }
   // p: {x,y,z,yaw,pitch,crouch,vx,vz,ground,reload,act}
   update(p, dt, t) {
     if (this.dead) { if (!this.rag) { this.live(p, 0.0005, t); this.fall(p); } this.dead += dt; if (!this.rag.asleep || this.dead - dt < 0.2) { this.rag.step(dt); this.limp(); } return; }

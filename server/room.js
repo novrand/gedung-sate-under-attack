@@ -2,6 +2,7 @@
 import { World, move, newState, eyeY, hitPlayer, BTN, PH } from '../shared/physics.js';
 import { WEAPONS, WLIST, WINDEX, NADES, GEAR, shotDirs, inaccuracy, dirFrom } from '../shared/weapons.js';
 import { MAPS, mapId, siteAt } from '../shared/maps/index.js';
+import { RADIO, RD } from '../shared/radio.js';
 import { Nav } from './nav.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
@@ -10,6 +11,7 @@ const ENV = Object.fromEntries(Object.entries(MAPS).map(([k, map]) => { const wo
 
 const T = { freeze: 8, live: 115, bomb: 40, end: 5, half: 8, over: 14, plant: 3.2, defuse: 7, defuseKit: 4, respawn: 3 };
 const WIN_ROUNDS = 8, HALF = 7, DM_GOAL = 60, DM_TIME = 600, MAX_MONEY = 16000, TEAM_SIZE = 5;
+const MULTI = 7, DROP_MAX = 24, DROP_DM = 12; // jeda kill beruntun (dtk), batas senjata di lantai, umur senjata di deathmatch
 const other = (t) => (t === 'red' ? 'blue' : 'red');
 let NEXT = 1;
 
@@ -28,7 +30,7 @@ class Player {
 export class Room {
   constructor(id, opts, onEmpty) {
     this.id = id; this.mode = opts.mode === 'dm' ? 'dm' : 'bomb'; this.level = Math.max(0, Math.min(2, opts.level ?? 1)); this.fill = opts.bots !== false; this.onEmpty = onEmpty; this.mapId = mapId(opts.map); Object.assign(this, ENV[this.mapId]);
-    this.players = new Map(); this.ev = []; this.nades = []; this.smokes = []; this.time = 0; this.nid = 1;
+    this.players = new Map(); this.ev = []; this.nades = []; this.smokes = []; this.drops = []; this.dropsNew = false; this.time = 0; this.nid = 1;
     this.score = { red: 0, blue: 0 }; this.loss = { red: 0, blue: 0 }; this.round = 0; this.swapped = false;
     this.bomb = { st: 'none' }; this.phase = 'warmup'; this.until = 0; this.dirty = true; this.tick = 0;
     this.last = performance.now(); this.fail = 0; this.timer = setInterval(() => this.step(), 1000 / 60);
@@ -94,12 +96,12 @@ export class Room {
 
   // ── alur pertandingan ──
   startMatch() {
-    this.score = { red: 0, blue: 0 }; this.loss = { red: 0, blue: 0 }; this.round = 0; this.swapped = false;
+    this.score = { red: 0, blue: 0 }; this.loss = { red: 0, blue: 0 }; this.round = 0; this.swapped = false; this.clearDrops();
     for (const p of this.players.values()) { p.k = p.d = p.a = p.mvp = 0; p.money = 800; p.alive = false; p.strip(); }
     if (this.mode === 'dm') { this.phase = 'live'; this.until = this.time + DM_TIME; this.nades = []; this.smokes = []; for (const p of this.players.values()) this.spawn(p); this.event({ k: 'phase', p: 'live' }); this.dirty = true; } else this.startRound();
   }
   startRound() {
-    this.round++; this.nades = []; this.smokes = []; this.phase = 'freeze'; this.until = this.time + T.freeze; this.firstPlant = null;
+    this.round++; this.nades = []; this.smokes = []; this.clearDrops(); this.first = false; this.phase = 'freeze'; this.until = this.time + T.freeze; this.firstPlant = null;
     const plan = Math.random() < 0.5 ? 'A' : 'B'; this.plan = plan; this.dmgRound = new Map();
     for (const p of this.players.values()) { if (!p.alive) p.strip(); p.inv[5] = false; this.spawn(p); }
     const reds = this.team('red'); const c = reds[Math.floor(Math.random() * reds.length)];
@@ -113,7 +115,7 @@ export class Room {
       let bd = -1; const en = this.alive(other(p.team));
       for (const c of this.map.DM_SPAWNS) { let m = 60; for (const e of en) m = Math.min(m, Math.hypot(e.s.x - c[0], e.s.y - c[1], e.s.z - c[2])); m += Math.random() * 18; if (m > bd) { bd = m; q = [...c, Math.atan2(c[0], c[2])]; } }
     } else { const l = this.map.SPAWNS[p.team]; q = l[this.team(p.team).indexOf(p) % l.length]; }
-    p.s = newState(q[0], q[1], q[2]); p.yaw = q[3]; p.pitch = 0; p.hp = 100; p.alive = true; p.hist = []; p.act = null; p.reloadAt = 0; p.nextFire = 0; p.respawn = 0; p.dmg = new Map(); p.prot = this.mode === 'dm' ? this.time + 2 : 0; p.budget = 0.3;
+    p.s = newState(q[0], q[1], q[2]); p.yaw = q[3]; p.pitch = 0; p.hp = 100; p.alive = true; p.hist = []; p.act = null; p.reloadAt = 0; p.nextFire = 0; p.respawn = 0; p.dmg = new Map(); p.hits = new Map(); p.multi = 0; p.prot = this.mode === 'dm' ? this.time + 2 : 0; p.budget = 0.3;
     if (this.mode === 'dm') { p.armor = 100; p.helmet = true; if (!p.inv[1]) { p.inv[1] = p.want || (p.bot ? ['ss2', 'ss1', 'pm3', 'sg1', 'spr3'][Math.floor(Math.random() * 5)] : p.team === 'red' ? 'ss1' : 'ss2'); } p.inv[4] = ['he']; }
     for (const s of [1, 2]) if (p.inv[s]) p.ammo[p.inv[s]] = [WEAPONS[p.inv[s]].mag, WEAPONS[p.inv[s]].reserve];
     p.w = p.best(); if (p.bot) p.bot.reset();
@@ -172,6 +174,7 @@ export class Room {
       } else if (this.mode === 'dm' && this.phase === 'live') { if (!p.respawn) p.respawn = this.time + T.respawn; else if (this.time >= p.respawn) this.spawn(p); }
     }
     this.stepNades(dt);
+    this.stepDrops();
     if (this.bomb.st === 'dropped') for (const p of this.alive('red')) if (Math.hypot(p.s.x - this.bomb.x, p.s.z - this.bomb.z) < 1.1 && Math.abs(p.s.y - this.bomb.y) < 1.5) { p.inv[5] = true; this.bomb = { st: 'carried', by: p.id }; this.event({ k: 'bomb', a: 'pickup', id: p.id }); this.dirty = true; break; }
     if (this.tick % 2 === 0) this.snapshot();
   }
@@ -186,6 +189,7 @@ export class Room {
     if (this.nades.length) base.g = this.nades.map((n) => [n.id, NADES.indexOf(n.w), +n.x.toFixed(2), +n.y.toFixed(2), +n.z.toFixed(2)]);
     if (b.st === 'planted') base.bm = [2, b.x, b.y, b.z, b.site]; else if (b.st === 'dropped') base.bm = [1, b.x, b.y, b.z];
     if (this.ev.length) { base.e = this.ev; this.ev = []; }
+    if (this.dirty || this.dropsNew) { base.dr = this.drops.map((d) => [d.id, WINDEX[d.w], d.x, d.y, d.z, d.r, d.v]); this.dropsNew = false; }
     if (this.dirty) { base.ro = this.roster(); this.dirty = false; }
     const head = JSON.stringify(base).slice(0, -1);
     for (const p of this.players.values()) if (p.ws) {
@@ -261,7 +265,7 @@ export class Room {
     const w = WEAPONS[wid];
     if (e.armor > 0 && w && wid !== 'c4' && part !== 'legs' && (part !== 'head' || e.helmet)) { const pen = w.armorPen ?? 0.6, full = amt; amt *= pen; e.armor = Math.max(0, Math.round(e.armor - (full - amt) * 0.6)); }
     amt = Math.max(1, Math.round(amt)); const real = Math.min(e.hp, amt); e.hp -= amt;
-    if (by && by !== e) { e.dmg.set(by.id, (e.dmg.get(by.id) || 0) + real); this.dmgRound?.set(by.id, (this.dmgRound.get(by.id) || 0) + real); this.send(by, { t: 'hit', d: amt, h: part === 'head' ? 1 : 0, k: e.hp <= 0 ? 1 : 0 }); }
+    if (by && by !== e) { e.dmg.set(by.id, (e.dmg.get(by.id) || 0) + real); e.hits.set(by.id, (e.hits.get(by.id) || 0) + 1); this.dmgRound?.set(by.id, (this.dmgRound.get(by.id) || 0) + real); this.send(by, { t: 'hit', d: amt, h: part === 'head' ? 1 : 0, k: e.hp <= 0 ? 1 : 0 }); }
     this.send(e, { t: 'ouch', d: amt, x: by ? by.s.x : at?.x, z: by ? by.s.z : at?.z });
     if (at) this.event({ k: 'bl', id: e.id, x: +at.x.toFixed(2), y: +(at.y ?? e.s.y + 1).toFixed(2), z: +at.z.toFixed(2), h: part === 'head' ? 1 : 0 });
     if (e.bot && by) e.bot.hurt(by);
@@ -272,10 +276,59 @@ export class Room {
     let as = null, bd = 40; for (const [id, d] of e.dmg || []) if (id !== by?.id && d > bd && this.players.has(id)) { bd = d; as = this.players.get(id); }
     if (as) as.a++;
     if (by && by !== e) { by.k++; by.money = Math.min(MAX_MONEY, by.money + (WEAPONS[wid]?.reward ?? 300)); if (this.mode === 'dm' && this.phase === 'live') { this.score[by.team]++; if (this.score[by.team] >= DM_GOAL) this.until = this.time; } }
-    this.event({ k: 'kill', v: e.id, by: by?.id || 0, as: as?.id || 0, w: wid, h: head ? 1 : 0, y: +e.yaw.toFixed(2) });
+    const foe = by && by !== e, first = foe && this.mode === 'bomb' && !this.first; if (foe) { by.multi = this.time - by.multiAt < MULTI ? by.multi + 1 : 1; by.multiAt = this.time; if (first) this.first = true; } e.multi = 0;
+    this.event({ k: 'kill', v: e.id, by: by?.id || 0, as: as?.id || 0, w: wid, h: head ? 1 : 0, y: +e.yaw.toFixed(2), ...(foe ? { n: by.multi } : {}), ...(first ? { f: 1 } : {}) });
+    if (wid !== 'team') this.send(e, { t: 'dead', by: foe ? by.id : 0, w: wid, h: head ? 1 : 0, ...(foe ? { hp: Math.max(0, by.hp), m: Math.round(Math.hypot(by.s.x - e.s.x, by.s.y - e.s.y, by.s.z - e.s.z)), in: [e.dmg.get(by.id) || 0, e.hits.get(by.id) || 0], out: [by.dmg?.get(e.id) || 0, by.hits?.get(e.id) || 0] } : {}) });
     if (e.inv[5]) this.dropBomb(e);
-    if (this.mode === 'dm') { if (!e.bot && e.inv[1]) e.want = e.inv[1]; e.strip(); }
+    if (this.mode === 'dm') { if (!e.bot && e.inv[1]) e.want = e.inv[1]; }
+    if (wid !== 'team') this.dropGun(e, e.inv[1] ? 1 : e.inv[2] !== 'g2' ? 2 : 0, e.id); if (this.mode === 'dm') e.strip();
     this.dirty = true; this.checkEnd();
+  }
+
+  // ── senjata di lantai ──
+  clearDrops() { this.drops = []; this.dropsNew = true; }
+  // titik jatuh di depan pemain: berhenti sebelum tembok, lalu turun ke lantai
+  land(p, dist, yaw = p.yaw) {
+    const s = p.s, d = dirFrom(yaw, 0), y = s.y + 0.9, h = this.world.ray(s.x, y, s.z, d[0], 0, d[2], dist + 0.35, false), o = h ? Math.max(0, h.t - 0.35) : dist, x = s.x + d[0] * o, z = s.z + d[2] * o, g = this.world.ray(x, y, z, 0, -1, 0, 30, false);
+    return g ? [+x.toFixed(2), +(y - g.t).toFixed(2), +z.toFixed(2)] : [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2)];
+  }
+  // v: id pemain yang gugur; 0 bila dijatuhkan sengaja
+  dropGun(p, n, v = 0) {
+    const w = p.inv[n]; if (!w || (n !== 1 && n !== 2)) return false; const [x, y, z] = v ? this.land(p, 0.6, Math.random() * 6.28) : this.land(p, 1.5);
+    this.drops.push({ id: this.nid++, w, am: p.ammo[w] || [WEAPONS[w].mag, WEAPONS[w].reserve], x, y, z, r: +(Math.random() * 6.28).toFixed(2), by: v ? 0 : p.id, v, until: this.mode === 'dm' ? this.time + DROP_DM : Infinity }); if (this.drops.length > DROP_MAX) this.drops.shift(); this.dropsNew = true;
+    p.inv[n] = null; delete p.ammo[w]; if (!v && p.w === w) { p.w = p.best(); p.reloadAt = 0; p.burst = 0; p.nextFire = this.time + 0.4; } return true;
+  }
+  take(p, d) {
+    const n = WEAPONS[d.w].slot, held = p.w === p.inv[n]; if (p.inv[n]) this.dropGun(p, n); this.drops = this.drops.filter((q) => q !== d); this.dropsNew = true;
+    p.inv[n] = d.w; p.ammo[d.w] = d.am; if (n === 1 || held || p.w === 'knife') { p.w = d.w; p.reloadAt = 0; p.burst = 0; p.nextFire = this.time + 0.4; }
+    this.event({ k: 'take', id: p.id }); return true;
+  }
+  // tombol E: tukar dengan senjata terdekat, kecuali pemain sedang bisa memasang atau menjinakkan bom
+  pick(p, want) {
+    const s = p.s, b = this.bomb; if (!p.alive || p.act || this.phase === 'over') return false;
+    if (p.inv[5] && this.phase === 'live' && siteAt(this.map.SITES, s.x, s.y, s.z)) return false; if (p.team === 'blue' && b.st === 'planted' && Math.hypot(s.x - b.x, s.z - b.z) < 1.7 && Math.abs(s.y - b.y) < 1.6) return false;
+    let best = null, bd = 2; for (const d of want ? [want] : this.drops) { const q = Math.hypot(d.x - s.x, d.z - s.z); if (q < bd && Math.abs(d.y - s.y) < 1.4 && this.world.los(s.x, eyeY(s), s.z, d.x, d.y + 0.15, d.z)) { bd = q; best = d; } }
+    return best ? this.take(p, best) : false;
+  }
+  stepDrops() {
+    if (!this.drops.length || this.tick % 4) return; const n = this.drops.length; this.drops = this.drops.filter((d) => d.until > this.time); if (this.drops.length !== n) this.dropsNew = true;
+    for (const d of [...this.drops]) for (const p of this.players.values()) { // kantong senjata yang kosong terisi sendiri saat dilewati
+      if (!p.alive) continue; const q = Math.hypot(d.x - p.s.x, d.z - p.s.z); if (d.by === p.id) { if (q > 1.9) d.by = 0; continue; }
+      if (q < 0.9 && !p.inv[WEAPONS[d.w].slot] && !p.act && Math.abs(d.y - p.s.y) < 1.2) { this.take(p, d); break; }
+    }
+  }
+  // tombol G: senjata yang dipegang; bom bila yang dipegang bom, pisau, atau granat
+  dropHeld(p) {
+    if (!p.alive || p.act) return; const n = WEAPONS[p.w].slot; if (n < 3) { this.dropGun(p, n); return; }
+    if (p.inv[5] && this.bomb.st === 'carried') { const [x, y, z] = this.land(p, 1.8); this.dropBomb(p); Object.assign(this.bomb, { x, y, z }); }
+  }
+
+  // ── radio ──
+  radio(p, i) {
+    if (!p.alive || !Number.isInteger(i) || !RADIO[i] || this.time - (p.radioAt ?? -9) < 1.2) return; p.radioAt = this.time;
+    const s = p.s, z = this.map.ZONES.find((q) => s.x >= q[1] && s.x <= q[4] && s.y >= q[2] && s.y <= q[5] && s.z >= q[3] && s.z <= q[6]), m = { t: 'rd', id: p.id, i, z: z?.[0] || '' }; for (const q of this.team(p.team)) this.send(q, m);
+    if (p.bot || this.mode !== 'bomb') return; const bots = this.alive(p.team).filter((q) => q.bot).sort((a, b) => Math.hypot(a.s.x - s.x, a.s.z - s.z) - Math.hypot(b.s.x - s.x, b.s.z - s.z)), n = i === RD.GO ? bots.length : i === RD.FOLLOW || i === RD.HELP || i === RD.HOLD ? 2 : 0;
+    bots.slice(0, n).forEach((q, k) => { if (q.bot.command(i, p) && !k) q.bot.reply = this.time + 0.7; });
   }
 
   // ── bom ──
@@ -356,7 +409,7 @@ export class Room {
     } else if (w && w.price) {
       if (w.type === 'nade') { if (p.inv[4].length >= 4 || p.inv[4].filter((x) => x === id).length >= (w.max || 1)) return no('Granat penuh'); } else if (p.inv[w.slot] === id) return;
       cost = w.price; if (!free && p.money < cost) return no('Uang tidak cukup');
-      if (w.type === 'nade') p.inv[4].push(id); else { p.inv[w.slot] = id; p.ammo[id] = [w.mag, w.reserve]; p.w = id; p.reloadAt = 0; p.burst = 0; p.nextFire = this.time + 0.4; if (w.slot === 1) p.want = id; }
+      if (w.type === 'nade') p.inv[4].push(id); else { if (!free && p.inv[w.slot] && p.inv[w.slot] !== 'g2') this.dropGun(p, w.slot); p.inv[w.slot] = id; p.ammo[id] = [w.mag, w.reserve]; p.w = id; p.reloadAt = 0; p.burst = 0; p.nextFire = this.time + 0.4; if (w.slot === 1) p.want = id; }
     } else return;
     if (!free) p.money -= cost; this.send(p, { t: 'bought', i: id }); this.dirty = true;
   }

@@ -63,7 +63,7 @@ wss.on('connection', (ws, req) => {
     if (!p) return;
     try { switch (m.t) {
       case 'c': room.cmds(p, m.c); break; case 'f': room.fire(p, m); break; case 'r': room.reload(p); break; case 'w': room.setWeapon(p, String(m.w)); break; case 'b': room.buy(p, String(m.i)); break; case 'm': room.chat(p, m.x, m.tt); break; case 'tm': room.changeTeam(p, m.team); break;
-      case 'drop': if (p.alive && p.inv[5] && room.bomb.st === 'carried') { room.dropBomb(p); room.bomb.x += -Math.sin(p.yaw) * 1.8; room.bomb.z += -Math.cos(p.yaw) * 1.8; } break;
+      case 'drop': room.dropHeld(p); break; case 'pk': room.pick(p); break; case 'rd': room.radio(p, m.i); break;
       case 'p': p.ping = Math.max(0, Math.min(999, m.l | 0)); ws.send(JSON.stringify({ t: 'p', c: m.c })); break;
     } } catch (e) { console.error(`Pesan ${m.t}:`, e); }
   });

@@ -73,10 +73,11 @@ Letak dan ukuran luar bangunan di peta Sumedang diambil dari © [OpenStreetMap c
 | Klik kanan | Teropong SPR-3 |
 | Spasi / C / Shift | Lompat / jongkok / jalan senyap |
 | R | Isi peluru |
-| E (tahan) | Pasang atau jinakkan bom |
+| E | Ambil senjata di lantai; tahan untuk memasang atau menjinakkan bom |
 | 1–5, Q | Ganti senjata, senjata terakhir |
 | B | Belanja (di area awal) |
-| G | Jatuhkan bom |
+| G | Jatuhkan senjata yang dipegang, atau bom |
+| Z, lalu 1–8 | Pesan radio ke tim; bot menuruti "Ikuti saya", "Butuh bantuan", "Tahan posisi", dan "Serbu" |
 | Tab | Papan skor |
 | Enter / T | Obrolan semua / tim |
 | Esc | Jeda, undangan, pindah tim |

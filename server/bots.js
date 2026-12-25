@@ -1,6 +1,7 @@
 // Otak bot: persepsi → bidik → gerak, dengan peran per tim.
 import { BTN, eyeY } from '../shared/physics.js';
 import { WEAPONS, recoil } from '../shared/weapons.js';
+import { RD } from '../shared/radio.js';
 
 export const BOT_NAMES = ['Asep', 'Ujang', 'Dadang', 'Cecep', 'Entis', 'Kabayan', 'Jajang', 'Tatang', 'Deden', 'Nyi Iteung', 'Euis', 'Neng Geulis', 'Otong', 'Usep', 'Wawan', 'Yayat', 'Maman', 'Iis', 'Odah', 'Bi Imas', 'Agus', 'Dudung'];
 const LV = [ // mudah, normal, sulit
@@ -13,7 +14,7 @@ const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI)
 
 export class Bot {
   constructor(room, p) { this.r = room; this.p = p; this.reset(); }
-  reset() { this.path = null; this.goal = null; this.tgt = null; this.seen = 0; this.next = 0; this.last = null; this.stuck = 0; this.sx = 0; this.sz = 0; this.stT = 0; this.burst = 0; this.pause = 0; this.blind = 0; this.strafe = 1; this.stTime = 0; this.look = null; this.lookT = 0; this.wait = 0; this.ex = this.ey = 0; this.ne = 0; this.hold = 0; this.bought = false; this.way = []; this.naded = false; }
+  reset() { this.path = null; this.goal = null; this.tgt = null; this.seen = 0; this.next = 0; this.last = null; this.stuck = 0; this.sx = 0; this.sz = 0; this.stT = 0; this.burst = 0; this.pause = 0; this.blind = 0; this.strafe = 1; this.stTime = 0; this.look = null; this.lookT = 0; this.wait = 0; this.ex = this.ey = 0; this.ne = 0; this.hold = 0; this.bought = false; this.way = []; this.naded = false; this.order = this.loot = null; this.lootN = 0; this.skip = new Set(); this.reply = 0; }
   get lv() { return LV[this.r.level]; }
   newRound(plan) {
     this.reset(); const p = this.p; this.plan = plan;
@@ -47,13 +48,14 @@ export class Bot {
   }
   think(dt) {
     const { r, p } = this, s = p.s, t = r.time, lv = this.lv; let btn = 0;
+    if (this.reply && t > this.reply) { this.reply = 0; r.radio(p, RD.OK); }
     if (r.phase === 'freeze') { r.drive(p, 0, dt); return; }
     if (this.delay > 0) this.delay -= dt;
     // persepsi
     if (t >= this.next) {
       this.next = t + 0.1 + Math.random() * 0.05; const blind = this.blind > t; let best = null, bs = 1e9, vis = 0;
       if (!blind) for (const e of r.players.values()) if (e.alive && e.team !== p.team && e.prot < t) { const v = this.sees(e); if (v) { let d = Math.hypot(e.s.x - s.x, e.s.z - s.z); if (e === this.tgt) d *= 0.6; if (d < bs) { bs = d; best = e; vis = v; } } }
-      if (best) { if (best !== this.tgt) { this.tgt = best; const near = this.last && t - this.last.t < 3; this.react = t + R(...lv.react) * (near ? 0.55 : !this.path && p.team === 'blue' ? 0.7 : 1) + Math.min(0.25, bs * 0.004); this.aimHead = Math.random() < lv.head; this.acq = t; this.burst = Math.round(R(...lv.burst)); } this.vis = vis; this.last = { x: best.s.x, y: best.s.y, z: best.s.z, t }; } else { if (this.tgt) this.tgt = null; const h = this.hears(); if (h && (!this.last || t - this.last.t > 0.8)) this.last = { x: h.s.x + R(-1, 1), y: h.s.y, z: h.s.z + R(-1, 1), t, snd: 1 }; }
+      if (best) { if (best !== this.tgt) { this.tgt = best; this.callout(t); const near = this.last && t - this.last.t < 3; this.react = t + R(...lv.react) * (near ? 0.55 : !this.path && p.team === 'blue' ? 0.7 : 1) + Math.min(0.25, bs * 0.004); this.aimHead = Math.random() < lv.head; this.acq = t; this.burst = Math.round(R(...lv.burst)); } this.vis = vis; this.last = { x: best.s.x, y: best.s.y, z: best.s.z, t }; } else { if (this.tgt) this.tgt = null; const h = this.hears(); if (h && (!this.last || t - this.last.t > 0.8)) this.last = { x: h.s.x + R(-1, 1), y: h.s.y, z: h.s.z + R(-1, 1), t, snd: 1 }; }
     }
     const w = WEAPONS[p.w], am = p.ammo[p.w];
     if (this.tgt && !this.tgt.alive) { this.tgt = null; this.last = null; this.pause = t + 0.3; }
@@ -91,6 +93,23 @@ export class Bot {
     r.drive(p, btn, dt); if (!p.alive) return;
     if (fire) { const am2 = p.ammo[p.w]; if (am2 && am2[0] === 0) r.reload(p); else if (r.fire(p)) { if (--this.burst <= 0) { this.burst = Math.round(R(...lv.burst)); this.pause = t + (w.semi ? R(0.1, 0.35) : R(0.2, 0.55)); } else if (w.semi) this.pause = t + R(0.03, 0.14); } }
   }
+  // laporkan musuh lewat radio, secukupnya, dan hanya bila ada manusia di tim
+  callout(t) { const r = this.r, k = this.p.team; r.spotted ||= {}; if (t - (r.spotted[k] ?? -99) < 14 || !r.team(k).some((q) => !q.bot)) return; r.spotted[k] = t; r.radio(this.p, RD.ENEMY); }
+  // perintah radio dari manusia; true bila dituruti
+  command(i, who) {
+    if (this.r.bomb.st === 'planted') return false; const s = who.s;
+    if (i === RD.GO) { if (this.p.team !== 'red') return false; this.delay = 0; this.way = []; this.path = null; this.order = null; return true; }
+    if (this.p.inv[5]) return false; this.order = { who, at: i === RD.FOLLOW ? null : [s.x, s.y, s.z], until: this.r.time + (i === RD.HELP ? 12 : 18) }; this.path = this.goal = null; this.loot = null; this.delay = 0; return true;
+  }
+  // true selama bot sedang menuruti perintah atau menuju senjata yang lebih baik
+  errand(t) {
+    const r = this.r, p = this.p, o = this.order, far = (q) => !this.goal || Math.hypot(this.goal[0] - q[0], this.goal[2] - q[2]) > 3;
+    if (o) { const q = o.at || [o.who.s.x, o.who.s.y, o.who.s.z]; if (t > o.until || !o.who.alive || o.who.team !== p.team || p.inv[5] || r.bomb.st === 'planted') { this.order = null; this.path = null; } else { if (this.near(q, 3)) this.path = null; else if ((!this.path || far(q)) && !this.goTo(...q)) this.order = null; return true; } }
+    const busy = r.bomb.st === 'planted' && p.team === 'blue', worth = (w) => (w ? WEAPONS[w].price : 0);
+    if (this.loot) { const d = this.loot; if (busy || !r.drops.includes(d) || t > this.lootT) { this.skip.add(d.id); this.loot = null; this.path = null; } else if (this.near([d.x, d.y, d.z], 1.1)) { if (p.inv[WEAPONS[d.w].slot] !== d.w) r.pick(p, d); this.skip.add(d.id); this.loot = null; this.path = null; } else if (this.path || this.goTo(d.x, d.y, d.z, 0)) return true; else { this.skip.add(d.id); this.loot = null; } }
+    if (t > this.lootN && !busy) { this.lootN = t + 0.8; for (const d of r.drops) if (!this.skip.has(d.id) && WEAPONS[d.w].slot === 1 && worth(d.w) > worth(p.inv[1]) + 900 && d.am[0] + d.am[1] > 10 && Math.hypot(d.x - p.s.x, d.z - p.s.z) < 11 && Math.abs(d.y - p.s.y) < 1.4) { this.loot = d; this.lootT = t + 7; this.path = null; return this.goTo(d.x, d.y, d.z, 0); } }
+    return false;
+  }
   tryNade(t) {
     const p = this.p, s = p.s, l = this.last, d = Math.hypot(l.x - s.x, l.z - s.z); this.naded = true; if (d < 9 || d > 26 || Math.random() < 0.4) return; const n = p.inv[4].find((x) => x === 'he' || x === 'flash'); if (!n) return;
     const yaw = Math.atan2(-(l.x - s.x), -(l.z - s.z)), sol = 0.5 * Math.asin(Math.min(1, 15 * d / 400)) + Math.atan2(l.y - s.y, d); this.r.setWeapon(p, n); p.nextFire = 0; this.r.fire(p, { y: yaw, p: sol }); this.r.setWeapon(p, p.best());
@@ -102,6 +121,7 @@ export class Bot {
     const r = this.r, p = this.p, b = r.bomb; if (this.delay > 0) return false;
     if (r.mode === 'dm') { if (!this.path) { const l = this.last && t - this.last.t < 8 ? [this.last.x, this.last.y, this.last.z] : pick(r.map.DM_SPAWNS); this.goTo(...l); } return false; }
     if (r.phase !== 'live' && r.phase !== 'planted') return false;
+    if (this.errand(t)) return false;
     if (p.team === 'red') {
       if (b.st === 'dropped') { let c = null, cd = 1e9; for (const q of r.alive('red')) if (q.bot) { const d = Math.hypot(q.s.x - b.x, q.s.z - b.z); if (d < cd) { cd = d; c = q; } } if (c === p) { if (!this.goal || Math.hypot(this.goal[0] - b.x, this.goal[2] - b.z) > 0.6) this.goTo(b.x, b.y, b.z); return false; } }
       if (b.st === 'planted') { if (!this.path && !this.hold) { this.hold = 1; const a = R(0, 6.28), d = R(3, 9); this.goTo(b.x + Math.cos(a) * d, b.y, b.z + Math.sin(a) * d); } return false; }
