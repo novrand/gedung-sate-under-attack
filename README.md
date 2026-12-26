@@ -108,6 +108,7 @@ cloudflared tunnel --url http://localhost:3456
 | `public/assets/kepala.glb` | Kepala prajurit dari Blender, sumbernya `model/kepala.blend` |
 | `public/assets/badan.glb` | Badan, seragam, helm, tangan, dan perlengkapan prajurit dari Blender, sumbernya `model/badan.blend` |
 | `public/assets/tangan.glb` | Kedua tangan untuk sudut pandang pertama, dari Blender, sumbernya `model/tangan.blend` |
+| `public/assets/senjata.glb` | Kedua belas senjata dari Blender, sumbernya `model/senjata.blend` |
 | `tools/` | `npm run bake` dan `npm test` |
 | `teaser/` | Video teaser. Adegannya diatur di `public/js/teaser.js` dan direkam lewat `/teaser.html`, peta demi peta lalu disatukan otomatis |
 
@@ -122,6 +123,8 @@ Kepala dari Blender: buka `model/kepala.blend`, ubah bentuk, tekstur, atau shape
 Badan dan seragam dari Blender: buka `model/badan.blend`, ubah, simpan, lalu jalankan `blender -b model/badan.blend --python model/ekspor-badan.py`. Isinya `dekat` (rincian penuh) dan `sedang` (dipakai mulai sekitar 7 meter), keduanya memakai satu tekstur dan kerangka 16 tulang yang namanya jangan diganti. Atribut `_kelas` menentukan bahan tiap bagian (kain, rompi, warna tim, kulit lars, dan seterusnya); warnanya diatur di `public/js/badan.js` dan palet tim di `public/js/body.js`. Untuk membuat ulang dari awal, jalankan skrip di `model/buat/` berurutan: `tubuh.py`, `pose_tangan.py`, `kain.py` (sekali dengan `BAGIAN=celana`, sekali dengan `BAGIAN=jaket`), `lengkap.py` (sekali untuk tiap `GRUP`: `rompi`, `ransel`, `kaki`, `lengan`, `helm`, `lars`), `tangan.py` (sekali dengan `SISI=R`, sekali dengan `SISI=L`), `rakit.py`, lalu `akhir.py`. Semuanya memakai folder kerja dari variabel `KERJA`, dan `tubuh.py` dan `pose_tangan.py` perlu data MakeHuman di `MAKEHUMAN`. Bila berkasnya tidak ada, game memakai badan, helm, dan tangan dari `body.js`.
 
 Tangan untuk sudut pandang pertama ada di `model/tangan.blend`, dengan tekstur sendiri yang lebih rapat. Ubah, simpan, lalu jalankan `blender -b model/tangan.blend --python model/ekspor-tangan.py`. Untuk membuat ulang, jalankan `rakit_tangan.py` setelah `tangan.py`. Tangan dibuat dalam posisi menggenggam senjata, jadi kalau genggamannya digeser, tangan pada badan (`rakit.py`) dan tangan ini dibuat ulang bersama.
+
+Senjata dari Blender: buka `model/senjata.blend`, ubah, simpan, lalu jalankan `blender -b model/senjata.blend --python model/ekspor-senjata.py`. Tiap senjata punya satu tekstur dan paling banyak tiga bagian: badan (`ss2`), magasin (`ss2_m`), dan kokang (`ss2_s`), masing-masing dengan versi jauh (`_jauh`) yang dipakai mulai 5 meter. Nama benda jangan diganti. Titik nol adalah genggaman tangan kanan, dan letak ujung laras, tangan kiri, magasin, serta tuas kokang tersimpan di properti `info`. Untuk membuat ulang dari kode: `model/buat/senjata.py` (bentuk; alat bentuknya di `logam.py`), `panggang_senjata.py` (tekstur), lalu `rakit_senjata.py`. Pemuatnya `public/js/senjata.js`; bila berkasnya tidak ada, `public/js/guns.js` membentuk senjata sederhana dari kode.
 
 Gerakan prajurit: `public/js/soldier.js` (langkah, bobot badan, reaksi tertembak), `public/js/ragdoll.js` (tubuh jatuh), dan `public/js/reload.js` (urutan isi peluru). Semuanya hanya tampilan di klien; area kena tembakan tetap dihitung server di `shared/physics.js`.
 
@@ -138,3 +141,5 @@ Menambah tempat baru: buat denahnya di `shared/maps/` dan tampilannya di `public
 [MIT](LICENSE). Bebas dipasang, diubah, dan dibagikan, asal pemberitahuan hak ciptanya tetap disertakan.
 
 Kepala di `model/kepala.blend` dan `public/assets/kepala.glb` dibuat dari bentuk dasar, tekstur kulit, mata, dan bulu mata [MakeHuman](https://github.com/makehumancommunity/makehuman) yang berlisensi CC0. Badan dan tangan di `model/badan.blend`, `model/tangan.blend`, `public/assets/badan.glb`, dan `public/assets/tangan.glb` memakai bentuk tubuh dari sumber yang sama; seragam, sarung tangan, helm, dan perlengkapannya dibuat sendiri.
+
+Senjata di `model/senjata.blend` dan `public/assets/senjata.glb` dibuat sendiri, bentuknya mengikuti foto produk PT Pindad. Proyek ini tidak berafiliasi dengan PT Pindad, dan angka kekuatan senjatanya adalah setelan permainan.

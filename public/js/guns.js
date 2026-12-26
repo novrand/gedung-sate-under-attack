@@ -1,7 +1,8 @@
-// Model senjata detail. Laras ke arah -z, titik nol = genggaman tangan kanan.
+// Senjata. Model utamanya dari Blender (senjata.js); bentuk buatan kode di sini dipakai bila berkasnya tidak ada. Laras ke arah -z, titik nol = genggaman tangan kanan.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gi, tex, at, cbox, cyl, lathe, extrude } from './gfx.js';
+import { hasGun, gunModel } from './senjata.js';
 const PI = Math.PI;
 const bev = (w, h, d, b = 0.003) => { const s = new THREE.Shape(), x = w / 2, y = h / 2, c = Math.min(b, x * 0.6, y * 0.6); s.moveTo(-x + c, -y); s.lineTo(x - c, -y); s.lineTo(x, -y + c); s.lineTo(x, y - c); s.lineTo(x - c, y); s.lineTo(-x + c, y); s.lineTo(-x, y - c); s.lineTo(-x, -y + c); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - c * 2), bevelEnabled: true, bevelSize: c * 0.7, bevelThickness: c, bevelSegments: 1, bevelOffset: -c * 0.7 }); g.translate(0, 0, -(d - c * 2) / 2); return g; };
 const prof = (pts, w, b = 0.004) => { const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y))), g = new THREE.ExtrudeGeometry(s, { depth: w - b * 2, bevelEnabled: true, bevelSize: b * 0.7, bevelThickness: b, bevelSegments: 2, bevelOffset: -b * 0.7 }); g.translate(0, 0, -(w - b * 2) / 2); g.rotateY(PI / 2); return g; }; // profil samping (z,y) → tebal x
@@ -53,6 +54,7 @@ function parts(id) { if (geoCache[id]) return geoCache[id]; const by = {}, add =
 const mat = (k, vm) => (mats[k + vm] ||= (() => { const [c, r, m] = CL[k], w = k === 'wod', t = w ? tex('wood') : tex('metal'); const q = new THREE.MeshStandardMaterial({ color: w ? 0xffffff : c, roughness: w ? 0.55 : r * 1.25, metalness: m, normalMap: w ? t.normalMap : null, map: w ? t.map : null, roughnessMap: w ? null : t.roughnessMap, envMapIntensity: 1.1 }); if (w) { q.map = t.map.clone(); q.map.repeat.set(4, 2.2); q.normalMap = t.normalMap.clone(); q.normalMap.repeat.set(4, 2.2); } else { q.roughnessMap = t.roughnessMap.clone(); q.roughnessMap.repeat.set(5, 5); } return vm ? q : gi(q); })());
 // bagian berawalan "m:" (magasin) dan "s:" (kokang) dikelompokkan supaya bisa digerakkan sendiri
 export function makeGun(id, vm = false) {
+  if (hasGun(id)) return gunModel(id, vm);
   const p = parts(id), g = new THREE.Group(); for (const key in p.out) { const [k, m] = key[1] === ':' ? key.split(':') : ['', key], q = new THREE.Mesh(p.out[key], mat(m, vm)); q.castShadow = !vm; q.receiveShadow = !vm; let to = g; if (k) { const n = k === 'm' ? 'mg' : 'sl'; if (!g[n]) g.add((g[n] = new THREE.Group())); to = g[n]; } to.add(q); }
   g.userData = p.info; if (p.info.shells && g.mg) g.mg.visible = false; return g;
 }
