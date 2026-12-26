@@ -7,6 +7,7 @@ import { at, cyl } from './gfx.js';
 import { handPrims, WRIST, ELBOW } from './hands.js';
 import { CLOTH, SKIN, HARD, WEB, GLASS, LEATHER } from './skinmat.js';
 import { hasFace, kain, onFace } from './wajah.js';
+import { hasBody, suitGeo, PLAIN } from './badan.js';
 const PI = Math.PI, V = THREE.Vector3;
 export const BN = ['hips', 'spine', 'chest', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'], BI = Object.fromEntries(BN.map((n, i) => [n, i]));
 export const AD = [0.6, -0.8], UA = 0.285, FA = 0.265, J = { hips: [0, 0.97, 0], spine: [0, 1.1, 0.01], chest: [0, 1.27, 0.015], head: [0, 1.55, 0.01], thighL: [-0.105, 0.93, 0], shinL: [-0.115, 0.5, 0.0], footL: [-0.12, 0.09, 0.03], thighR: [0.105, 0.93, 0], shinR: [0.115, 0.5, 0], footR: [0.12, 0.09, 0.03] };
@@ -34,9 +35,18 @@ function loop(sd, c, u, v, w, th, R0 = 0.26, n = 30, tilt = 0) {
   return g;
 }
 
+// seragam dari Blender ditambah kedua tangan
+function* wearSuit(team, far) {
+  LV = far; const c = PAL[team], w2 = webc(c), R = [suitGeo(far, { ...c, w: w2, w2: w2.map((q) => q * 0.75) }, BI)]; yield;
+  for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const h = yield* hand(s, n, far); { const u = h.attributes.uv.array; for (let i = 0; i < u.length; i++) u[i] = PLAIN[i % 2]; } R.push(h); yield; }
+  const g = mergeGeometries(R); g.computeBoundingSphere(); return g;
+}
+// tangan bersarung, dari ruang senjata ke pose istirahat
+function* hand(s, n, far) { const h = yield* sdfGen(handPrims(s, TONE[0], { bone: BI['hand' + n] }), [-0.075, -0.115, -0.068], [0.082, 0.052, 0.14], [0.0051, 0.0095, 0.0145][far], { bones: true, types: true }), w = WRIST[n]; h.translate(-w[0], -w[1], -w[2]); h.applyQuaternion(HQ[n]); h.translate(...J['hand' + n]); return h; }
 function* build(team, far) {
+  if (hasBody()) return yield* wearSuit(team, far);
   LV = far;
-  const c = PAL[team], sk = TONE[0], P = [], cap = (bone, a, b, r, r2, col, k = 0.035, x = {}) => P.push({ t: 'cap', a, b, r, r2, col, k, bone: BI[bone], ty: CLOTH, ...x }), ell = (bone, q, s, col, k = 0.03, x = {}) => P.push({ t: 'ell', c: q, s, col, k, bone: BI[bone], ty: CLOTH, ...x }), box = (bone, q, s, r, col, k = 0.02, x = {}) => P.push({ t: 'box', c: q, s, r, col, k, bone: BI[bone], ty: CLOTH, ...x });
+  const c = PAL[team], P = [], cap = (bone, a, b, r, r2, col, k = 0.035, x = {}) => P.push({ t: 'cap', a, b, r, r2, col, k, bone: BI[bone], ty: CLOTH, ...x }), ell = (bone, q, s, col, k = 0.03, x = {}) => P.push({ t: 'ell', c: q, s, col, k, bone: BI[bone], ty: CLOTH, ...x }), box = (bone, q, s, r, col, k = 0.02, x = {}) => P.push({ t: 'box', c: q, s, r, col, k, bone: BI[bone], ty: CLOTH, ...x });
   const web = { ty: WEB }, hard = { ty: HARD }, w2 = webc(c);
   // batang tubuh
   ell('hips', [0, 0.965, 0.008], [0.162, 0.115, 0.118], c.u, 0.03, { f: 0.003 }); for (const s of [-1, 1]) ell('hips', [s * 0.07, 0.925, 0.055], [0.086, 0.09, 0.082], c.u, 0.05); cap('spine', [0, 1.0, 0.01], [0, 1.2, 0.012], 0.133, 0.143, c.u, 0.05, { fo: [0.007, 0.003, 0.004] }); ell('chest', [0, 1.33, 0.018], [0.186, 0.17, 0.128], c.u, 0.05); cap('chest', [-0.145, 1.452, 0.018], [0.145, 1.452, 0.018], 0.07, 0.07, c.u, 0.06); for (const s of [-1, 1]) cap('chest', [s * 0.125, 1.475, 0.03], [s * 0.035, 1.53, 0.022], 0.042, 0.048, c.u, 0.045);
@@ -88,7 +98,7 @@ function* build(team, far) {
     const a = J['arm' + n], q = 0.105; wear(c.a, WEB, loop(sd, [a[0] + s * AD[0] * q, a[1] + AD[1] * q, 0.015], [s * -AD[1], AD[0], 0], Z, 0.05, 0.004, 0.13, far ? 12 : 24)); yield;
     if (!far) for (const y of [0.545, 0.468]) wear(BLK, WEB, loop(one(s), [s * 0.115, y, 0.004], X, Z, 0.02, 0.0035, 0.16, 22)); yield;
     // tangan
-    yield; const h = yield* sdfGen(handPrims(s, sk, { bone: BI['hand' + n] }), [-0.075, -0.115, -0.068], [0.082, 0.052, 0.14], [0.0051, 0.0095, 0.0145][far], { bones: true, types: true }), w = WRIST[n]; h.translate(-w[0], -w[1], -w[2]); h.applyQuaternion(HQ[n]); h.translate(...J['hand' + n]); R.push(h);
+    yield; R.push(yield* hand(s, n, far));
   }
   // sepatu
   const right = yield* boot(BI.shinR, BI.footR, far); for (const q of [mirror(right, { [BI.shinR]: BI.shinL, [BI.footR]: BI.footL }), right]) { for (const [b, col, g] of q.R) add(BN[b], col, HARD, g); for (const g of q.skin) R.push(part(g, null, LEATHER)); }

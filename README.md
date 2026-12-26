@@ -106,6 +106,7 @@ cloudflared tunnel --url http://localhost:3456
 | `public/js/scenes/` | Tampilan khas tiap tempat |
 | `public/assets/probes-*.bin` | Pencahayaan tak langsung hasil bake |
 | `public/assets/kepala.glb` | Kepala prajurit dari Blender, sumbernya `model/kepala.blend` |
+| `public/assets/badan.glb` | Badan, seragam, dan perlengkapan prajurit dari Blender, sumbernya `model/badan.blend` |
 | `tools/` | `npm run bake` dan `npm test` |
 | `teaser/` | Video teaser. Adegannya diatur di `public/js/teaser.js` dan direkam lewat `/teaser.html`, peta demi peta lalu disatukan otomatis |
 
@@ -116,6 +117,8 @@ Mengubah senjata: `shared/weapons.js`. Mengubah tembok atau lampu: berkas tempat
 Bentuk prajurit: `public/js/body.js` (badan, empat wajah, perlengkapan, tiga tingkat rincian menurut jarak), `public/js/hands.js` (tangan berjari, dipakai juga untuk sudut pandang pertama), `public/js/skinmat.js` (kulit, kain loreng, kaca), dan `public/js/mimic.js` (kedipan, lirikan, dan raut wajah). Lihat dari dekat di `/models.html`.
 
 Kepala dari Blender: buka `model/kepala.blend`, ubah bentuk, tekstur, atau shape key-nya, simpan, lalu jalankan `blender -b model/kepala.blend --python model/ekspor.py`. Keempat wajah berasal dari satu kepala: shape key `kacamata` dan `kumis` mengubah bentuknya, sedangkan `kain_leher` dan `kain_balaklava` adalah kain yang menutupinya. Nama shape key dan benda jangan diganti karena dipakai `public/js/wajah.js`. Untuk membuat ulang semuanya dari bahan MakeHuman, pakai skrip di `model/buat/`. Bila berkas `.glb` tidak ada, game kembali ke wajah dari `body.js` (bandingkan lewat `/models.html?lama`).
+
+Badan dan seragam dari Blender: buka `model/badan.blend`, ubah, simpan, lalu jalankan `blender -b model/badan.blend --python model/ekspor-badan.py`. Isinya `dekat` (rincian penuh) dan `sedang` (dipakai mulai sekitar 7 meter), keduanya memakai satu tekstur dan kerangka 16 tulang yang namanya jangan diganti. Atribut `_kelas` menentukan bahan tiap bagian (kain, rompi, warna tim, kulit lars, dan seterusnya); warnanya diatur di `public/js/badan.js` dan palet tim di `public/js/body.js`. Untuk membuat ulang dari awal, jalankan skrip di `model/buat/` berurutan: `tubuh.py`, `kain.py` (sekali dengan `BAGIAN=celana`, sekali dengan `BAGIAN=jaket`), `lengkap.py` (sekali untuk tiap `GRUP`: `rompi`, `ransel`, `kaki`, `lengan`, `lars`), `rakit.py`, lalu `akhir.py`. Semuanya memakai folder kerja dari variabel `KERJA`, dan `tubuh.py` perlu data MakeHuman di `MAKEHUMAN`. Tangan dan helm masih dibentuk oleh kode. Bila berkasnya tidak ada, game memakai badan dari `body.js`.
 
 Gerakan prajurit: `public/js/soldier.js` (langkah, bobot badan, reaksi tertembak), `public/js/ragdoll.js` (tubuh jatuh), dan `public/js/reload.js` (urutan isi peluru). Semuanya hanya tampilan di klien; area kena tembakan tetap dihitung server di `shared/physics.js`.
 
@@ -131,4 +134,4 @@ Menambah tempat baru: buat denahnya di `shared/maps/` dan tampilannya di `public
 
 [MIT](LICENSE). Bebas dipasang, diubah, dan dibagikan, asal pemberitahuan hak ciptanya tetap disertakan.
 
-Kepala di `model/kepala.blend` dan `public/assets/kepala.glb` dibuat dari bentuk dasar, tekstur kulit, mata, dan bulu mata [MakeHuman](https://github.com/makehumancommunity/makehuman) yang berlisensi CC0.
+Kepala di `model/kepala.blend` dan `public/assets/kepala.glb` dibuat dari bentuk dasar, tekstur kulit, mata, dan bulu mata [MakeHuman](https://github.com/makehumancommunity/makehuman) yang berlisensi CC0. Badan di `model/badan.blend` dan `public/assets/badan.glb` memakai bentuk tubuh dari sumber yang sama; seragam dan perlengkapannya dibuat sendiri.

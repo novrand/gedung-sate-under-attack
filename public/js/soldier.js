@@ -7,6 +7,7 @@ import { bodyGeo, headGeo, ready, sculpt, FACES, BN, BI, AD, UA, FA, J, HQ } fro
 import { WRIST } from './hands.js';
 import { soldierMat, headMat, freeHead } from './skinmat.js';
 import { hasFace, makeFace, pose } from './wajah.js';
+import { hasBody, bodyMat } from './badan.js';
 import { Mimic } from './mimic.js';
 import { WEAPONS } from '/shared/weapons.js';
 const PI = Math.PI, V = THREE.Vector3, Qt = THREE.Quaternion;
@@ -15,7 +16,7 @@ const HI = Object.fromEntries(Object.entries(HQ).map(([k, q]) => [k, q.clone().i
 // bentuk sedang disiapkan lebih dulu; bentuk paling rinci dan paling sederhana dicicil tiap bingkai
 export function soldierGeo(team) { bodyGeo(team, 1); for (let i = 0; i < FACES; i++) headGeo(team, i, 1); }
 export function soldierIdle(ms = 5) { const go = () => { if (!sculpt(ms)) requestAnimationFrame(go); }; go(); }
-let made = 0;
+let made = 0; const cloth = () => (hasBody() ? bodyMat() : soldierMat());
 const m3 = new THREE.Matrix4(), a = new V(), b = new V(), c = new V(), d = new V(), q0 = new Qt(), q1 = new Qt(), q2 = new Qt(), q3 = new Qt();
 const basis = (x, pole, out) => { a.copy(x).normalize(); b.copy(pole).addScaledVector(a, -pole.dot(a)).normalize(); c.crossVectors(a, b); return out.setFromRotationMatrix(m3.makeBasis(a, b, c)); };
 
@@ -32,14 +33,14 @@ export class Soldier {
   constructor(scene, team, id) {
     this.face = id === undefined ? made++ % FACES : [...String(id)].reduce((a, q) => (a * 31 + q.charCodeAt(0)) >>> 0, 7) % FACES; this.far = Soldier.full ? 0 : 1;
     this.g = new THREE.Group(); this.team = team; const B = this.b = {}, list = []; for (const n of BN) { const o = (B[n] = new THREE.Bone()), p = PAR[n]; const j = J[n], pj = p ? J[p] : [0, 0, 0]; o.position.set(j[0] - pj[0], j[1] - pj[1], j[2] - pj[2]); if (p) B[p].add(o); list.push(o); }
-    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), soldierMat()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), headMat(this.face, (this.mim = new Mimic()))); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); this.skin(); scene.add(this.g);
+    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), cloth()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), headMat(this.face, (this.mim = new Mimic()))); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); this.skin(); scene.add(this.g);
     this.gunH = new THREE.Group(); this.g.add(this.gunH); this.w = null; this.phase = Math.random(); this.cr = 0; this.dead = 0; this.air = 0; this.kick = 0; this.gp = new V(); this.gq = new Qt(); this.inv = new THREE.Matrix4(); this.mq = new Qt();
     this.vx = this.vz = 0; this.rl = this.ac = this.low = 0; this.rT = -1; this.pump = 0; this.th = 0; this.sl = 0; this.dr = 1; this.hot = 9; this.landed = false;
     this.sLean = new Spring(9, 0.62); this.sRoll = new Spring(9, 0.6); this.sDip = new Spring(15, 0.55); this.hP = new Spring(15, 0.42); this.hR = new Spring(15, 0.42); this.hY = new Spring(14, 0.45); this.hH = new Spring(20, 0.4); this.sGy = new Spring(13, 0.6); this.sGx = new Spring(13, 0.6);
     this.f = [-1, 1].map((s, i) => ({ s, n: FN[i], o: i * 0.5, x: 0, y: 0, z: 0, yaw: 0, sw: false, w: 1, w0: 0, a: [0, 0, 0, 0], t: [0, 0, 0, 0], ray: 0, pit: 0, up: 0 }));
   }
   setTeam(t) { if (t === this.team) return; this.team = t; this.dress(); }
-  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.head.geometry = headGeo(this.team, this.face, this.far); this.head.material.userData.look(this.face); this.skin(); }
+  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.mesh.material = cloth(); this.head.geometry = headGeo(this.team, this.face, this.far); this.head.material.userData.look(this.face); this.skin(); }
   // wajah dari Blender, untuk jarak dekat dan sedang
   skin() { const m = this.far < 2 && hasFace() ? makeFace(this.face, this.fc) : null, on = !!m; if (on && !this.fc) { this.fc = m; this.fc.castShadow = this.head.castShadow; this.b.head.add(this.fc); } if (this.fc) this.fc.visible = on; if (on) pose(this.fc, this.mim); }
   // berbicara selama s detik
