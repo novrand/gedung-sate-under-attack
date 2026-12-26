@@ -12,7 +12,7 @@ export function makeIcons(view) {
   const S = new THREE.Scene(); S.environment = view.scene.environment; S.environmentIntensity = 0.7; const key = new THREE.DirectionalLight(0xffdca8, 4.2), rim = new THREE.DirectionalLight(0x9cc4ff, 3); key.position.set(-1.6, 1.3, 3); rim.position.set(2.5, 1.4, -2.5); S.add(key, rim, new THREE.HemisphereLight(0xe8f0ff, 0x9a8468, 2.2));
   const P = new THREE.PerspectiveCamera(20, 1, 0.1, 20);
   for (const t of ['blue', 'red']) {
-    const s = new Soldier(S, t), p = { x: 0, y: 0, z: 30, yaw: Math.PI, pitch: 0, crouch: 0, vx: 0, vz: 0, ground: 1, act: 1 }; s.mesh.castShadow = false; s.setWeapon('g2'); for (let i = 0; i < 6; i++) s.update(p, 0.4, 1); s.gunH.visible = false;
+    const s = new Soldier(S, t), p = { x: 0, y: 0, z: 30, yaw: Math.PI, pitch: 0, crouch: 0, vx: 0, vz: 0, ground: 1, act: 1 }; s.shadow(false); s.setWeapon('g2'); for (let i = 0; i < 6; i++) s.update(p, 0.4, 1); s.gunH.visible = false;
     for (const a of [-0.55, 0.12, 0.6]) { P.aspect = 1; P.fov = 15.5; P.updateProjectionMatrix(); P.position.set(Math.sin(a) * 1.35, 1.66, 30 + Math.cos(a) * 1.35); P.lookAt(0, 1.68, 30); out.face[t].push(shot(S, P, 112, 112, 1.7)); }
     p.act = 0; s.gunH.visible = true; s.setWeapon(t === 'red' ? 'ss1' : 'ss2'); for (let i = 0; i < 6; i++) s.update(p, 0.4, 1); const a = t === 'red' ? -0.5 : 0.62; P.aspect = 0.8; P.fov = 24; P.updateProjectionMatrix(); P.position.set(Math.sin(a) * 2.9, 1.55, 30 + Math.cos(a) * 2.9); P.lookAt(0, 1.33, 30); out.body[t] = shot(S, P, 288, 360, 1.6); s.remove(S);
   }

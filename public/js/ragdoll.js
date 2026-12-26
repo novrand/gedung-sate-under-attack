@@ -24,7 +24,7 @@ export class Ragdoll {
   push(dir, at, j) { const { x, v } = this; for (let i = 0; i < 17; i++) { const o = i * 3, d2 = at ? (x[o] - at[0]) ** 2 + (x[o + 1] - at[1]) ** 2 + (x[o + 2] - at[2]) ** 2 : 0.05, k = j * (0.3 + 0.9 * Math.exp(-d2 * 9)); v[o] += dir[0] * k; v[o + 1] += dir[1] * k; v[o + 2] += dir[2] * k; } }
   blast(c, j) { const { x, v } = this; for (let i = 0; i < this.n; i++) { const o = i * 3, dx = x[o] - c[0], dy = x[o + 1] - c[1] + 0.35, dz = x[o + 2] - c[2], l = Math.hypot(dx, dy, dz) || 1, k = j / (0.7 + l * 0.35); v[o] += dx / l * k; v[o + 1] += dy / l * k * 0.8 + 0.7; v[o + 2] += dz / l * k; } }
   step(dt) {
-    if (this.asleep) return; const n = Math.max(1, Math.min(6, Math.ceil(dt * 60 - 0.05))), h = Math.min(dt / n, 1 / 40); for (let i = 0; i < n; i++) this.sub(h);
+    if (this.asleep || !(dt > 0)) return; const n = Math.max(1, Math.min(6, Math.ceil(dt * 60 - 0.05))), h = Math.min(dt / n, 1 / 40); for (let i = 0; i < n; i++) this.sub(h);
   }
   sub(h) {
     const { x, o, v } = this, N = this.n * 3; let mx = 0; this.age += h; const damp = Math.exp(-0.7 * h);

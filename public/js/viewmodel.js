@@ -1,16 +1,20 @@
 // Senjata + tangan sudut pandang orang pertama.
 import * as THREE from 'three';
 import { sdfMesh } from './sdf.js';
-import { tex, lum } from './gfx.js';
+import { lum } from './gfx.js';
+import { handPrims } from './hands.js';
+import { handMat, WEB } from './skinmat.js';
 import { makeGun, moveGun } from './guns.js';
 import { reloadPose } from './reload.js';
 import { flashTex } from './textures.js';
-const V = THREE.Vector3, GL = [0.055, 0.055, 0.052], GD = [0.03, 0.03, 0.03];
-const SL = { blue: [0.035, 0.06, 0.125], red: [0.135, 0.03, 0.025] }, BAND = { blue: [0.03, 0.16, 0.5], red: [0.5, 0.04, 0.02] };
+const V = THREE.Vector3, SK = [0.5, 0.315, 0.21];
+const SL = { blue: [0.07, 0.11, 0.2], red: [0.22, 0.06, 0.048] }, BAND = { blue: [0.03, 0.16, 0.5], red: [0.5, 0.04, 0.02] };
 function hand(side, team) {
-  const P = [], cap = (a, b, r, r2, col, k = 0.007, x = {}) => P.push({ t: 'cap', a, b, r, r2, col, k, ...x }), ell = (c, s, col = GL, k = 0.012) => P.push({ t: 'ell', c, s, col, k });
-  if (side > 0) { ell([0.027, -0.012, 0.008], [0.017, 0.045, 0.034]); ell([0.012, 0.022, 0.034], [0.024, 0.017, 0.02]); for (let i = 0; i < 3; i++) { const y = 0.0 - i * 0.021; cap([0.034, y, -0.012], [0.021, y - 0.002, -0.042], 0.0108, 0.0102, GL); cap([0.021, y - 0.002, -0.042], [-0.012, y - 0.003, -0.041], 0.0102, 0.0098, GL); cap([-0.012, y - 0.003, -0.041], [-0.026, y - 0.003, -0.016], 0.0098, 0.009, GL); ell([0.036, y, -0.014], [0.0085, 0.009, 0.012], GD, 0.004); } cap([0.03, 0.021, -0.008], [0.023, 0.021, -0.036], 0.0105, 0.0095, GL); cap([0.023, 0.021, -0.036], [0.004, 0.017, -0.05], 0.0095, 0.0085, GL); cap([0.014, 0.027, 0.03], [-0.022, 0.029, 0.012], 0.0115, 0.0105, GL); cap([-0.022, 0.029, 0.012], [-0.026, 0.026, -0.022], 0.0105, 0.009, GL); cap([0.024, -0.02, 0.034], [0.036, -0.045, 0.085], 0.029, 0.027, GL, 0.02); cap([0.036, -0.045, 0.085], [0.04, -0.053, 0.1], 0.0335, 0.0335, GD, 0.004); cap([0.042, -0.056, 0.105], [0.09, -0.165, 0.42], 0.038, 0.055, SL[team], 0.006, { f: 0.0022 }); } else { ell([-0.012, -0.033, 0.004], [0.036, 0.0165, 0.046]); for (let i = 0; i < 4; i++) { const z = -0.03 + i * 0.0205; cap([-0.004, -0.036, z], [0.027, -0.028, z], 0.0108, 0.0104, GL); cap([0.027, -0.028, z], [0.034, -0.002, z], 0.0104, 0.0098, GL); cap([0.034, -0.002, z], [0.026, 0.016, z], 0.0098, 0.0088, GL); ell([0.031, -0.03, z], [0.009, 0.009, 0.0085], GD, 0.004); } cap([-0.034, -0.026, 0.02], [-0.038, 0.0, -0.004], 0.0118, 0.0108, GL); cap([-0.038, 0.0, -0.004], [-0.03, 0.018, -0.026], 0.0108, 0.0092, GL); cap([-0.018, -0.04, 0.034], [-0.034, -0.062, 0.085], 0.029, 0.027, GL, 0.02); cap([-0.034, -0.062, 0.085], [-0.039, -0.069, 0.1], 0.0335, 0.0335, GD, 0.004); cap([-0.041, -0.072, 0.105], [-0.12, -0.2, 0.4], 0.038, 0.056, SL[team], 0.006, { f: 0.0022 }); cap([-0.063, -0.107, 0.185], [-0.0655, -0.111, 0.195], 0.0455, 0.046, BAND[team], 0.003); }
-  return sdfMesh(P, [-0.2, -0.27, -0.065], [0.17, 0.06, 0.44], 0.0055);
+  const P = handPrims(side, SK), S = { ty: [0, 0, 0, 0] }, u = SL[team], cap = (a, b, r, r2, col, k, x) => P.push({ t: 'cap', a, b, r, r2, col, k, ...S, ...x });
+  // lengan baju dengan lipatan menumpuk di pergelangan, manset, dan pita tim
+  if (side > 0) { cap([0.0415, -0.056, 0.108], [0.09, -0.165, 0.42], 0.036, 0.056, u, 0.006, { fo: [0.0065, 0.0022, 0.004] }); cap([0.0405, -0.0535, 0.101], [0.0425, -0.058, 0.113], 0.0365, 0.037, u.map((q) => q * 0.7), 0.003); }
+  else { cap([-0.0405, -0.0725, 0.108], [-0.12, -0.2, 0.4], 0.036, 0.057, u, 0.006, { fo: [0.0065, 0.0022, 0.004] }); cap([-0.0385, -0.0695, 0.101], [-0.0415, -0.0745, 0.113], 0.0365, 0.037, u.map((q) => q * 0.7), 0.003); cap([-0.066, -0.1125, 0.2], [-0.0695, -0.118, 0.214], 0.0475, 0.048, BAND[team], 0.003, { ty: WEB }); }
+  return sdfMesh(P, [-0.2, -0.27, -0.068], [0.17, 0.06, 0.44], 0.0046, { types: true });
 }
 const LIGHT = 1;
 // posisi genggaman dalam ruang kamera
@@ -18,7 +22,7 @@ const POSE = { rifle: [0.135, -0.178, -0.43], pistol: [0.115, -0.15, -0.5], shot
 export class ViewModel {
   constructor(view, mapEnv) {
     this.v = view; this.s = view.vm; this.s.environment = mapEnv; this.s.environmentIntensity = 0.5; this.sun = new THREE.DirectionalLight(0xfff0d8, 2); this.sun.position.set(-0.6, 1, 0.5); this.hemi = new THREE.HemisphereLight(0xdfe8f5, 0x75654f, 1.4); this.pt = new THREE.PointLight(0xffb060, 0, 3); this.pt.position.set(0.1, -0.05, -0.9); this.s.add(this.sun, this.hemi, this.pt);
-    this.root = new THREE.Group(); this.s.add(this.root); const t = tex('camo'), f = (k) => { const q = t[k].clone(); q.repeat.set(5, 5); return q; }; this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: f('normalMap'), roughness: 0.92, envMapIntensity: 0.5 }); this.team = null;
+    this.root = new THREE.Group(); this.s.add(this.root); this.mat = handMat(); this.team = null;
     this.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: new THREE.Color(4, 3, 1.7) })); this.star.visible = false; this.root.add(this.star);
     this.kick = 0; this.kv = 0; this.draw = 1; this.sw = [0, 0]; this.bob = 0; this.rl = 0; this.rT = 0; this.rD = 1; this.th = 0; this.kn = 0; this.L = 0.5; this.guns = {}; this.pump = 0; this.land = 0; this.lv = 0; this.sv = [0, 0]; this.run = 0; this.side = 0; this.hot = 9; this.jx = 0; this.jv = 0; this.tm = 0; this.air = false; this.vy = 0; this.rk = 0;
   }

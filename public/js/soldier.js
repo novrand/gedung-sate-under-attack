@@ -1,55 +1,20 @@
-// Prajurit: badan organik (SDF) ber-skin + perlengkapan, langkah menapak, pegas badan, IK, dan tubuh jatuh.
+// Prajurit: kerangka dan gerakan. Bentuknya di body.js. Langkah menapak, pegas badan, IK, dan tubuh jatuh.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { sdfMesh } from './sdf.js';
-import { boot, mirror } from './boots.js';
-import { gi, tex, at, cbox, cyl } from './gfx.js';
 import { makeGun, moveGun } from './guns.js';
 import { Ragdoll } from './ragdoll.js';
 import { reloadPose } from './reload.js';
+import { bodyGeo, headGeo, ready, sculpt, FACES, BN, BI, AD, UA, FA, J, HQ } from './body.js';
+import { WRIST } from './hands.js';
+import { soldierMat } from './skinmat.js';
 import { WEAPONS } from '/shared/weapons.js';
 const PI = Math.PI, V = THREE.Vector3, Qt = THREE.Quaternion;
-const BN = ['hips', 'spine', 'chest', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'], BI = Object.fromEntries(BN.map((n, i) => [n, i]));
-const AD = [0.6, -0.8], UA = 0.285, FA = 0.265, J = { hips: [0, 0.97, 0], spine: [0, 1.1, 0.01], chest: [0, 1.27, 0.015], head: [0, 1.55, 0.01], thighL: [-0.105, 0.93, 0], shinL: [-0.115, 0.5, 0.0], footL: [-0.12, 0.09, 0.03], thighR: [0.105, 0.93, 0], shinR: [0.115, 0.5, 0], footR: [0.12, 0.09, 0.03] };
-for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const S = [s * 0.195, 1.445, 0.015]; J['arm' + n] = S; J['fore' + n] = [S[0] + s * AD[0] * UA, S[1] + AD[1] * UA, 0.015]; J['hand' + n] = [S[0] + s * AD[0] * (UA + FA), S[1] + AD[1] * (UA + FA), 0.015]; }
 const PAR = { spine: 'hips', chest: 'spine', head: 'chest', armL: 'chest', foreL: 'armL', handL: 'foreL', armR: 'chest', foreR: 'armR', handR: 'foreR', thighL: 'hips', shinL: 'thighL', footL: 'shinL', thighR: 'hips', shinR: 'thighR', footR: 'shinR' };
-const PAL = { blue: { u: [0.105, 0.155, 0.255], u2: [0.08, 0.12, 0.2], v: [0.05, 0.058, 0.07], h: [0.065, 0.1, 0.17], a: [0.1, 0.36, 0.95] }, red: { u: [0.27, 0.095, 0.075], u2: [0.2, 0.07, 0.055], v: [0.078, 0.062, 0.05], h: [0.17, 0.055, 0.045], a: [0.95, 0.12, 0.06] } };
-
-function build(team) {
-  const c = PAL[team], sk = [0.52, 0.33, 0.22], bl = [0.035, 0.033, 0.032], gl = [0.05, 0.05, 0.048], P = [], cap = (bone, a, b, r, r2, col, k = 0.035, x = {}) => P.push({ t: 'cap', a, b, r, r2, col, k, bone: BI[bone], f: col === c.u ? 0.0042 : 0, ...x }), ell = (bone, q, s, col, k = 0.03, x = {}) => P.push({ t: 'ell', c: q, s, col, k, bone: BI[bone], f: col === c.u ? 0.0035 : 0, ...x }), box = (bone, q, s, r, col, k = 0.02, x = {}) => P.push({ t: 'box', c: q, s, r, col, k, bone: BI[bone], ...x });
-  // batang tubuh
-  ell('hips', [0, 0.97, 0.01], [0.165, 0.12, 0.125], c.u); cap('spine', [0, 1.0, 0.01], [0, 1.2, 0.01], 0.135, 0.145, c.u, 0.05); ell('chest', [0, 1.33, 0.015], [0.19, 0.17, 0.135], c.u, 0.05); cap('chest', [-0.15, 1.45, 0.015], [0.15, 1.45, 0.015], 0.075, 0.075, c.u, 0.06);
-  box('chest', [0, 1.29, 0.0], [0.17, 0.185, 0.165], 0.05, c.v, 0.012, { pri: 0.012 }); box('spine', [0, 1.09, 0.005], [0.165, 0.055, 0.15], 0.035, c.v, 0.015, { pri: 0.008 }); for (const s of [-1, 1]) cap('chest', [s * 0.115, 1.45, -0.09], [s * 0.115, 1.46, 0.12], 0.034, 0.034, c.v, 0.012, { pri: 0.01 });
-  cap('hips', [-0.12, 1.015, 0.01], [0.12, 1.015, 0.01], 0.055, 0.055, bl, 0.05, { pri: 0.0 });
-  // kepala: balaclava + wajah + helm
-  cap('head', [0, 1.46, 0.02], [0, 1.58, 0.012], 0.062, 0.058, bl, 0.03); ell('head', [0, 1.655, 0.0], [0.083, 0.115, 0.1], bl, 0.03); ell('head', [0, 1.6, -0.035], [0.06, 0.06, 0.062], bl, 0.03); box('head', [0, 1.672, -0.082], [0.058, 0.02, 0.018], 0.012, sk, 0.012, { pri: 0.006 }); cap('head', [0, 1.655, -0.095], [0, 1.632, -0.108], 0.012, 0.015, bl, 0.012);
-  ell('head', [0, 1.728, 0.016], [0.12, 0.092, 0.138], c.h, 0.004, { pri: 0.012 }); for (const s of [-1, 1]) { ell('head', [s * 0.098, 1.655, 0.012], [0.03, 0.05, 0.055], c.h, 0.03, { pri: 0.008 }); }
-  // lengan
-  for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const p = (t) => [J['arm' + n][0] + s * AD[0] * t, J['arm' + n][1] + AD[1] * t, 0.015]; ell('arm' + n, p(0), [0.078, 0.075, 0.078], c.u, 0.05); cap('arm' + n, p(0.02), p(UA), 0.068, 0.06, c.u, 0.04); ell('fore' + n, p(UA), [0.062, 0.062, 0.064], c.u2, 0.03); cap('fore' + n, p(UA), p(UA + FA - 0.05), 0.06, 0.05, c.u, 0.03); cap('hand' + n, p(UA + FA - 0.04), p(UA + FA + 0.005), 0.038, 0.036, gl, 0.015, { pri: 0.006 }); ell('hand' + n, p(UA + FA + 0.05), [0.034, 0.05, 0.043], gl, 0.02); cap('hand' + n, p(UA + FA + 0.07), p(UA + FA + 0.11), 0.03, 0.022, gl, 0.02); cap('hand' + n, [p(UA + FA + 0.03)[0], p(UA + FA + 0.03)[1], -0.02], [p(UA + FA + 0.075)[0], p(UA + FA + 0.075)[1], -0.045], 0.014, 0.012, gl, 0.012); }
-  // kaki
-  for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const x = s * 0.105, q = s * 0.115; cap('thigh' + n, [x, 0.9, 0.005], [q, 0.54, 0], 0.104, 0.082, c.u, 0.04); box('thigh' + n, [s * 0.185, 0.74, 0.0], [0.028, 0.075, 0.062], 0.015, c.u2, 0.02); ell('shin' + n, [q, 0.5, -0.005], [0.066, 0.075, 0.07], c.u, 0.03); box('shin' + n, [q, 0.505, -0.062], [0.05, 0.068, 0.02], 0.016, bl, 0.008, { pri: 0.006 }); cap('shin' + n, [q, 0.48, 0.008], [s * 0.12, 0.27, 0.018], 0.078, 0.076, c.u, 0.03); }
-  const body = sdfMesh(P, [-0.62, -0.01, -0.24], [0.62, 1.86, 0.24], 0.0138, { bones: true });
-  // perlengkapan kaku
-  const R = []; const add = (bone, col, ...gs) => { for (let g of gs) { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); const n = g.attributes.position.count, cl = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { cl.set(col, i * 3); si[i * 4] = BI[bone]; sw[i * 4] = 1; } g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); R.push(g); } };
-  const rb = (w, h, d, r = 0.008) => { const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: 2 }); g.translate(0, 0, -(d - 2 * r) / 2); return g; };
-  const v2 = c.v.map((q) => q * 1.7 + 0.01), blk = [0.02, 0.02, 0.022];
-  for (const x of [-0.095, 0, 0.095]) add('spine', v2, at(rb(0.08, 0.12, 0.05), x, 1.15, -0.178), at(rb(0.08, 0.045, 0.056), x, 1.2, -0.18)); add('chest', v2, at(rb(0.13, 0.08, 0.03), -0.05, 1.36, -0.172), at(rb(0.07, 0.11, 0.035), 0.1, 1.35, -0.172)); add('chest', c.a, at(rb(0.12, 0.028, 0.008, 0.003), -0.05, 1.4, -0.19)); add('chest', c.a, at(rb(0.2, 0.05, 0.008, 0.003), 0, 1.42, 0.172));
-  add('chest', v2, at(rb(0.24, 0.27, 0.1, 0.02), 0, 1.27, 0.2), at(rb(0.17, 0.12, 0.05, 0.015), 0, 1.22, 0.265)); add('chest', blk, at(rb(0.05, 0.11, 0.035), -0.15, 1.38, 0.17), at(cyl(0.004, 0.006, 0.3, 6), -0.16, 1.58, 0.175)); add('spine', v2, at(rb(0.05, 0.12, 0.1), -0.185, 1.09, 0.02), at(rb(0.05, 0.12, 0.1), 0.185, 1.09, 0.02));
-  add('thighR', blk, at(rb(0.035, 0.13, 0.06), 0.215, 0.76, -0.01), at(rb(0.03, 0.06, 0.035), 0.225, 0.85, 0.02, 0, 0.2)); for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const p = (t) => [J['arm' + n][0] + s * AD[0] * t, J['arm' + n][1] + AD[1] * t, 0.015]; add('arm' + n, c.a, at(cyl(0.069, 0.067, 0.05, 14, true), ...p(0.12), 0, 0, s * 0.6435)); }
-  add('head', blk, at(rb(0.05, 0.035, 0.022), 0, 1.745, -0.128, 0, -0.25), at(rb(0.17, 0.05, 0.03, 0.012), 0, 1.772, -0.105, 0, -0.55), at(rb(0.012, 0.025, 0.12), 0.119, 1.71, 0.0), at(rb(0.012, 0.025, 0.12), -0.119, 1.71, 0.0)); add('head', [0.012, 0.02, 0.028], at(rb(0.155, 0.038, 0.012, 0.005), 0, 1.777, -0.122, 0, -0.55)); for (const s of [-1, 1]) add('head', blk, at(cyl(0.036, 0.036, 0.03, 14), s * 0.112, 1.65, 0.012, 0, 0, PI / 2)); add('head', blk, at(cyl(0.004, 0.004, 0.1, 6), -0.075, 1.6, -0.075, 0.6, PI / 2.2));
-  // sepatu; uv satu titik supaya motif kain loreng tidak ikut menempel di kulit sepatu
-  const plain = (g) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.31, 0.62); return g; };
-  const right = boot(BI.shinR, BI.footR); for (const q of [mirror(right, { [BI.shinR]: BI.shinL, [BI.footR]: BI.footL }), right]) { for (const [b, col, g] of q.R) add(BN[b], col, plain(g)); R.push(...q.skin.map(plain)); }
-  const g = mergeGeometries([body, ...R]); g.computeBoundingSphere(); return g;
-}
-const geos = {}; let mat = null;
-// tim merah memakai geometri yang sama; hanya warna seragamnya diganti
-export function soldierGeo(team) {
-  if (geos[team]) return geos[team]; const g = (geos.blue ||= build('blue')); if (team === 'blue') return g;
-  const v2 = (c) => c.v.map((q) => q * 1.7 + 0.01), key = (a, b, c) => Math.round(a * 4000) + ',' + Math.round(b * 4000) + ',' + Math.round(c * 4000), A = PAL.blue, B = PAL[team], map = new Map([[key(...v2(A)), v2(B)]]); for (const k in A) map.set(key(...A[k]), B[k]);
-  const r = g.clone(), c = r.attributes.color.array; for (let i = 0; i < c.length; i += 3) { const n = map.get(key(c[i], c[i + 1], c[i + 2])); if (n) c.set(n, i); } r.boundingSphere = g.boundingSphere; return (geos[team] = r);
-}
-const m3 = new THREE.Matrix4(), a = new V(), b = new V(), c = new V(), d = new V(), q0 = new Qt(), q1 = new Qt();
+const HI = Object.fromEntries(Object.entries(HQ).map(([k, q]) => [k, q.clone().invert()]));
+// bentuk sedang disiapkan lebih dulu; bentuk paling rinci dan paling sederhana dicicil tiap bingkai
+export function soldierGeo(team) { bodyGeo(team, 1); for (let i = 0; i < FACES; i++) headGeo(team, i, 1); }
+export function soldierIdle(ms = 5) { const go = () => { if (!sculpt(ms)) requestAnimationFrame(go); }; go(); }
+let made = 0;
+const m3 = new THREE.Matrix4(), a = new V(), b = new V(), c = new V(), d = new V(), q0 = new Qt(), q1 = new Qt(), q2 = new Qt(), q3 = new Qt();
 const basis = (x, pole, out) => { a.copy(x).normalize(); b.copy(pole).addScaledVector(a, -pole.dot(a)).normalize(); c.crossVectors(a, b); return out.setFromRotationMatrix(m3.makeBasis(a, b, c)); };
 
 const sm = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, cl = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x)), lp = (a, b, k) => a + (b - a) * k;
@@ -59,17 +24,22 @@ const LEG = 0.832, SOLE = 0.09, FN = ['L', 'R'], RT = {};
 
 export class Soldier {
   static world = null; // dunia tabrakan, untuk pijakan kaki dan tubuh jatuh
-  constructor(scene, team) {
-    soldierGeo(team);
-    if (!mat) { const t = tex('camo'); for (const k of ['map', 'normalMap', 'roughnessMap']) { t[k] = t[k].clone(); t[k].repeat.set(1.7, 1.7); } mat = gi(new THREE.MeshStandardMaterial({ map: t.map, envMapIntensity: 0.35, normalMap: t.normalMap, roughnessMap: t.roughnessMap, vertexColors: true, roughness: 0.95, normalScale: new THREE.Vector2(0.8, 0.8) }), { key: 'sol', det: 1.1 }); }
+  static cam = null; // kamera, untuk memilih rincian menurut jarak
+  static full = false; // true: langsung buat bentuk yang diminta, tanpa menunggu cicilan (perekam teaser, penampil model)
+  static near = 7; // meter: lebih jauh dari ini bentuk sedang, lebih dari tiga kalinya bentuk sederhana
+  constructor(scene, team, id) {
+    this.face = id === undefined ? made++ % FACES : [...String(id)].reduce((a, q) => (a * 31 + q.charCodeAt(0)) >>> 0, 7) % FACES; this.far = Soldier.full ? 0 : 1;
     this.g = new THREE.Group(); this.team = team; const B = this.b = {}, list = []; for (const n of BN) { const o = (B[n] = new THREE.Bone()), p = PAR[n]; const j = J[n], pj = p ? J[p] : [0, 0, 0]; o.position.set(j[0] - pj[0], j[1] - pj[1], j[2] - pj[2]); if (p) B[p].add(o); list.push(o); }
-    this.mesh = new THREE.SkinnedMesh(geos[team], mat); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); scene.add(this.g);
+    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), soldierMat()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), soldierMat()); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); scene.add(this.g);
     this.gunH = new THREE.Group(); this.g.add(this.gunH); this.w = null; this.phase = Math.random(); this.cr = 0; this.dead = 0; this.air = 0; this.kick = 0; this.gp = new V(); this.gq = new Qt(); this.inv = new THREE.Matrix4(); this.mq = new Qt();
     this.vx = this.vz = 0; this.rl = this.ac = this.low = 0; this.rT = -1; this.pump = 0; this.th = 0; this.sl = 0; this.dr = 1; this.hot = 9; this.landed = false;
     this.sLean = new Spring(9, 0.62); this.sRoll = new Spring(9, 0.6); this.sDip = new Spring(15, 0.55); this.hP = new Spring(15, 0.42); this.hR = new Spring(15, 0.42); this.hY = new Spring(14, 0.45); this.hH = new Spring(20, 0.4); this.sGy = new Spring(13, 0.6); this.sGx = new Spring(13, 0.6);
     this.f = [-1, 1].map((s, i) => ({ s, n: FN[i], o: i * 0.5, x: 0, y: 0, z: 0, yaw: 0, sw: false, w: 1, w0: 0, a: [0, 0, 0, 0], t: [0, 0, 0, 0], ray: 0, pit: 0, up: 0 }));
   }
-  setTeam(t) { if (t === this.team) return; this.mesh.geometry = soldierGeo(t); this.team = t; }
+  setTeam(t) { if (t === this.team) return; this.team = t; this.dress(); }
+  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.head.geometry = headGeo(this.team, this.face, this.far); }
+  shadow(on) { this.mesh.castShadow = this.head.castShadow = on; }
+  lod(p) { const c = Soldier.cam; if (!c) return; const e = c.position, d = Math.hypot(p.x - e.x, p.y + 1 - e.y, p.z - e.z) * Math.tan(c.fov * PI / 360) / 0.75 / Soldier.near, m = this.far; const f = d > (m > 0 ? 0.93 : 1.07) ? d > (m > 1 ? 2.85 : 3.15) ? 2 : 1 : 0; if (f !== m && (Soldier.full || ready(this.face, f))) { this.far = f; this.dress(); } }
   setWeapon(w) { if (this.w === w) return; if (this.w) this.dr = 0; this.w = w; this.gunH.clear(); this.gun = makeGun(w); this.gunH.add(this.gun); this.rT = -1; this.pump = 0; }
   fire() { this.kick = 1; this.hot = 0; const I = this.gun?.userData || {}; this.hP.v += I.pistol ? 0.35 : 0.5; if (I.bolt) this.pump = 1; if (I.knife) this.sl = 1; }
   throwN() { this.th = 1; }
@@ -80,6 +50,7 @@ export class Soldier {
   revive() { this.gunH.visible = true; this.dead = 0; this.rag = null; this.px = undefined; this.sDip.x = this.sDip.v = this.hP.x = this.hP.v = this.hR.x = this.hR.v = this.hY.x = this.hY.v = this.hH.x = this.hH.v = 0; for (const n of BN) { const j = J[n], p = PAR[n]; if (n !== 'hips') this.b[n].position.set(j[0] - J[p][0], j[1] - J[p][1], j[2] - J[p][2]); } }
   // p: {x,y,z,yaw,pitch,crouch,vx,vz,ground,reload,act}
   update(p, dt, t) {
+    this.lod(p);
     if (this.dead) { if (!this.rag) { this.live(p, 0.0005, t); this.fall(p); } this.dead += dt; if (!this.rag.asleep || this.dead - dt < 0.2) { this.rag.step(dt); this.limp(); } return; }
     this.live(p, dt, t);
   }
@@ -141,8 +112,11 @@ export class Soldier {
     // lempar granat: lengan mengayun dari belakang kepala ke depan
     if (this.th > 0) { const u = 1 - this.th, q = u < 0.45 ? sm(u, 0, 0.45) : 1 - sm(u, 0.45, 0.7), f = sm(u, 0.4, 0.62) * (1 - sm(u, 0.72, 1)); pv.x += q * 0.16; pv.y += q * 0.26 + f * 0.16; pv.z += q * 0.46 - f * 0.24; } if (this.gun && I.nade) this.gun.visible = !(this.th > 0 && this.th < 0.45);
     this.gunH.position.copy(pv); this.gunH.quaternion.copy(q0); if (this.gun) moveGun(this.gun, R?.mag, R ? R.show : !I.shells, R ? R.slide : I.pistol || I.auto ? this.kick * this.kick : pp, R ? R.bolt : pp);
-    const G = (o) => new V(o[0], o[1], o[2]).applyQuaternion(this.gunH.quaternion).add(pv), RH = R?.right ? G([0.008 + (R.right[0] - 0.008) * R.rack, -0.03 + (R.right[1] + 0.03) * R.rack, 0.03 + (R.right[2] - 0.03) * R.rack]) : G([0.008, -0.03, 0.03]), LH = R ? G(R.hand) : I.l ? G(I.l) : new V(-0.2 - sway * 0.04, eh - 0.42, -0.2 + sway * 0.14); const bk = R ? R.bolt : pp; if (I.bolt && bk) RH.add(d.set(0.045 * bk, 0.09 * bk, bk * 0.07).applyQuaternion(this.gunH.quaternion));
-    this.arm('R', RH, new V(0.75, -0.9 + this.th * 0.6, 0.35)); this.arm('L', LH, new V(-0.65, -1, 0.1));
+    const G = (o) => new V(o[0], o[1], o[2]).applyQuaternion(this.gunH.quaternion).add(pv), W3 = (n, o, r, v) => { r.premultiply(this.gunH.quaternion); return v.set(...WRIST[n]).applyQuaternion(r).add(G(o)); };
+    // tangan dipasang tepat di gagang dan pelindung laras, lengan menyusul ke pergelangannya
+    const qr = q2.setFromEuler(e.set(I.knife ? 1.35 : 0.24, 0, 0)), or = I.c4 ? [0.085, -0.02, 0.02] : I.knife ? [-0.004, 0, 0.035] : [0, I.nade ? 0.004 : -0.018, 0.02]; if (R?.right) { const q = R.rack, h = R.right; or[0] = q * (h[0] + 0.012); or[1] = -0.018 + q * (h[1] + 0.012); or[2] = 0.02 + q * (h[2] + 0.028); qr.setFromEuler(e.set(0.24 - q * 0.2, q * 0.35, -q * 0.5)); } const bk = R ? R.bolt : pp; if (I.bolt && bk) { or[0] += 0.045 * bk; or[1] += 0.075 * bk; or[2] += 0.06 * bk; }
+    this.arm('R', W3('R', or, qr, new V()), new V(0.75, -0.9 + this.th * 0.6, 0.35), qr.multiply(HI.R));
+    if (R || I.l) { const ql = q3.identity(), ol = R ? [...R.hand] : [...I.l]; if (I.pistol) { ql.setFromEuler(e.set(0.2, 0.25, 0.5)); ol[1] += 0.006; ol[2] += 0.006; } this.arm('L', W3('L', ol, ql, new V()), new V(-0.65, -1, 0.1), ql.multiply(HI.L)); } else this.arm('L', new V(-0.2 - sway * 0.04, eh - 0.42, -0.2 + sway * 0.14), new V(-0.65, -1, 0.1));
   }
   // ── tubuh jatuh ──
   fall(p) {
@@ -158,7 +132,7 @@ export class Soldier {
     B.hips.position.copy(pe); if (w < 1) B.hips.position.lerpVectors(this.hip0, pe, w); B.hips.updateMatrixWorld(true); this.aim('hips', R1, U1, rh, up); put('hips'); const mid = rh.clone().normalize().add(rs.clone().normalize()); this.aim('spine', R1, U1, mid, up); put('spine'); this.aim('chest', R1, U1, rs, up); put('chest');
     const fw = new V().crossVectors(up, rs).normalize(); this.aim('head', U1, F1, P(2).sub(nk).addScaledVector(up, 0.25), fw); put('head');
     for (const [s, n, i] of [[-1, 'L', 0], [1, 'R', 1]]) {
-      const S = P(3 + i), E = P(5 + i), H = P(7 + i), Ar = new V(s * AD[0], AD[1], 0), Bk = new V(0, 0, 1), pole = (dir, right, sg, add) => new V().crossVectors(sg > 0 ? right : dir, sg > 0 ? dir : right).normalize().addScaledVector(add, 0.25); let dv = E.clone().sub(S); this.aim('arm' + n, Ar, Bk, dv, pole(dv, rs, -1, fw.clone().negate())); put('arm' + n); dv = H.clone().sub(E); this.aim('fore' + n, Ar, Bk, dv, pole(dv, rs, -1, fw.clone().negate())); put('fore' + n);
+      const S = P(3 + i), E = P(5 + i), H = P(7 + i), Ar = new V(s * AD[0], AD[1], 0), Bk = new V(0, 0, 1), pole = (dir, right, sg, add) => new V().crossVectors(sg > 0 ? right : dir, sg > 0 ? dir : right).normalize().addScaledVector(add, 0.25); let dv = E.clone().sub(S); this.aim('arm' + n, Ar, Bk, dv, pole(dv, rs, -1, fw.clone().negate())); put('arm' + n); dv = H.clone().sub(E); this.aim('fore' + n, Ar, Bk, dv, pole(dv, rs, -1, fw.clone().negate())); put('fore' + n); B['hand' + n].quaternion.identity(); put('hand' + n);
       const T = P(9 + i), K = P(11 + i), A = P(13 + i), fh = new V().crossVectors(up, rh).normalize(), r1 = new V(...J['shin' + n]).sub(new V(...J['thigh' + n])), r2 = new V(...J['foot' + n]).sub(new V(...J['shin' + n])); dv = K.clone().sub(T); this.aim('thigh' + n, r1, F1, dv, pole(dv, rh, 1, fh)); put('thigh' + n); dv = A.clone().sub(K); this.aim('shin' + n, r2, F1, dv, pole(dv, rh, 1, fh)); put('shin' + n); B['foot' + n].quaternion.setFromAxisAngle(R1, -0.5); put('foot' + n);
     }
     // senjata di lantai: tergeletak miring
@@ -171,7 +145,8 @@ export class Soldier {
   setQ(n, want) { const p = this.b[n].parent; p.getWorldQuaternion(q1); q1.premultiply(this.mq).invert(); this.b[n].quaternion.copy(q1.multiply(want)); this.b[n].updateMatrixWorld(true); }
   aim(n, rest, restPole, dir, pole) { const r = basis(rest, restPole, new Qt()).invert(), w = basis(dir, pole, new Qt()); this.setQ(n, w.multiply(r)); return w; }
   legIK(n, T, pole, l1, l2, pit, yaw) { const S = this.world('thigh' + n, new V()), K = this.solve(S, T, pole, l1, l2), r1 = new V(...J['shin' + n]).sub(new V(...J['thigh' + n])), r2 = new V(...J['foot' + n]).sub(new V(...J['shin' + n])), f = new V(0, 0, -1); this.aim('thigh' + n, r1, f, K.clone().sub(S), pole); this.aim('shin' + n, r2, f, T.clone().sub(K), pole); this.setQ('foot' + n, new Qt().setFromEuler((RT.f ||= new THREE.Euler()).set(pit, yaw, 0, 'YXZ'))); }
-  arm(n, T, pole) { const s = n === 'L' ? -1 : 1, S = this.world('arm' + n, new V()), K = this.solve(S, T, pole, UA, FA + 0.05), r = new V(s * AD[0], AD[1], 0), rp = new V(0, 0, 1); this.aim('arm' + n, r, rp, K.clone().sub(S), pole); this.aim('fore' + n, r, rp, T.clone().sub(K), pole); this.b['hand' + n].quaternion.identity(); }
+  // q: arah tangan; tanpa q tangan mengikuti lengan
+  arm(n, T, pole, q) { const s = n === 'L' ? -1 : 1, S = this.world('arm' + n, new V()), K = this.solve(S, T, pole, UA, FA), r = new V(s * AD[0], AD[1], 0), rp = new V(0, 0, 1); this.aim('arm' + n, r, rp, K.clone().sub(S), pole); this.aim('fore' + n, r, rp, T.clone().sub(K), pole); if (q) this.setQ('hand' + n, q); else this.b['hand' + n].quaternion.identity(); }
   muzzle(out) { const m = this.gun?.userData.m || [0, 0, -0.5]; this.g.updateMatrixWorld(true); return out.set(...m).applyMatrix4(this.gunH.matrixWorld); }
   remove(scene) { scene.remove(this.g); this.mesh.skeleton.dispose(); }
 }

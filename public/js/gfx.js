@@ -32,13 +32,13 @@ const DET = `
 export function gi(m, extra = {}) {
   m.onBeforeCompile = (s) => {
     giU.uN.value ||= noiseTex(); Object.assign(s.uniforms, giU);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; uniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (extra.vert || '')).replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; uniform float uTime;' + (extra.vdef || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (extra.vert || '')).replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 gw = vec4(transformed,1.0);
       #ifdef USE_INSTANCING
         gw = instanceMatrix*gw;
       #endif
       vGW = (modelMatrix*gw).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <map_fragment>', '#include <map_fragment>\n' + (extra.det ? DET.replaceAll('DK', extra.det.toFixed(2)) : '') + (extra.color || '')).replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy = mapN.xy*normalScale + gDet;')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+gRough,0.05,1.0);').replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + (extra.fdef || '')).replace('#include <map_fragment>', '#include <map_fragment>\n' + (extra.det ? DET.replaceAll('DK', extra.det.toFixed(2)) : '') + (extra.color || '')).replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy = mapN.xy*normalScale' + (extra.ns || '') + ' + gDet;')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+gRough,0.05,1.0);' + (extra.rough || '')).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       { vec3 gN = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix), pN = transformNormalByInverseViewMatrix(normal, viewMatrix);
       vec3 e = giE(vGW, gN, pN); ${extra.trans ? 'e = max(e, 0.8*giE(vGW,-gN,-pN));' : ''}
       vec3 fl = uFlash.xyz - vGW; float fd = dot(fl,fl); e += uFlashC*uFlash.w*(0.35+0.65*max(0.0,dot(pN,normalize(fl))))/(1.0+fd);
@@ -47,6 +47,7 @@ export function gi(m, extra = {}) {
       #if defined( RE_IndirectSpecular )
         radiance *= clamp(e/1.15, 0.0, 1.25);
       #endif
+      ${extra.lit || ''}
       }`);
   };
   m.customProgramCacheKey = () => 'gi' + (extra.key || '') + (extra.det || '') + (extra.trans ? 't' : '');
