@@ -5,7 +5,7 @@ import { Ragdoll } from './ragdoll.js';
 import { reloadPose } from './reload.js';
 import { bodyGeo, headGeo, ready, sculpt, FACES, BN, BI, AD, UA, FA, J, HQ } from './body.js';
 import { WRIST } from './hands.js';
-import { soldierMat } from './skinmat.js';
+import { soldierMat, headMat } from './skinmat.js';
 import { WEAPONS } from '/shared/weapons.js';
 const PI = Math.PI, V = THREE.Vector3, Qt = THREE.Quaternion;
 const PAR = { spine: 'hips', chest: 'spine', head: 'chest', armL: 'chest', foreL: 'armL', handL: 'foreL', armR: 'chest', foreR: 'armR', handR: 'foreR', thighL: 'hips', shinL: 'thighL', footL: 'shinL', thighR: 'hips', shinR: 'thighR', footR: 'shinR' };
@@ -30,14 +30,14 @@ export class Soldier {
   constructor(scene, team, id) {
     this.face = id === undefined ? made++ % FACES : [...String(id)].reduce((a, q) => (a * 31 + q.charCodeAt(0)) >>> 0, 7) % FACES; this.far = Soldier.full ? 0 : 1;
     this.g = new THREE.Group(); this.team = team; const B = this.b = {}, list = []; for (const n of BN) { const o = (B[n] = new THREE.Bone()), p = PAR[n]; const j = J[n], pj = p ? J[p] : [0, 0, 0]; o.position.set(j[0] - pj[0], j[1] - pj[1], j[2] - pj[2]); if (p) B[p].add(o); list.push(o); }
-    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), soldierMat()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), soldierMat()); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); scene.add(this.g);
+    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), soldierMat()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), headMat(this.face)); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); scene.add(this.g);
     this.gunH = new THREE.Group(); this.g.add(this.gunH); this.w = null; this.phase = Math.random(); this.cr = 0; this.dead = 0; this.air = 0; this.kick = 0; this.gp = new V(); this.gq = new Qt(); this.inv = new THREE.Matrix4(); this.mq = new Qt();
     this.vx = this.vz = 0; this.rl = this.ac = this.low = 0; this.rT = -1; this.pump = 0; this.th = 0; this.sl = 0; this.dr = 1; this.hot = 9; this.landed = false;
     this.sLean = new Spring(9, 0.62); this.sRoll = new Spring(9, 0.6); this.sDip = new Spring(15, 0.55); this.hP = new Spring(15, 0.42); this.hR = new Spring(15, 0.42); this.hY = new Spring(14, 0.45); this.hH = new Spring(20, 0.4); this.sGy = new Spring(13, 0.6); this.sGx = new Spring(13, 0.6);
     this.f = [-1, 1].map((s, i) => ({ s, n: FN[i], o: i * 0.5, x: 0, y: 0, z: 0, yaw: 0, sw: false, w: 1, w0: 0, a: [0, 0, 0, 0], t: [0, 0, 0, 0], ray: 0, pit: 0, up: 0 }));
   }
   setTeam(t) { if (t === this.team) return; this.team = t; this.dress(); }
-  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.head.geometry = headGeo(this.team, this.face, this.far); }
+  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.head.geometry = headGeo(this.team, this.face, this.far); this.head.material = headMat(this.face); }
   shadow(on) { this.mesh.castShadow = this.head.castShadow = on; }
   lod(p) { const c = Soldier.cam; if (!c) return; const e = c.position, d = Math.hypot(p.x - e.x, p.y + 1 - e.y, p.z - e.z) * Math.tan(c.fov * PI / 360) / 0.75 / Soldier.near, m = this.far; const f = d > (m > 0 ? 0.93 : 1.07) ? d > (m > 1 ? 2.85 : 3.15) ? 2 : 1 : 0; if (f !== m && (Soldier.full || ready(this.face, f))) { this.far = f; this.dress(); } }
   setWeapon(w) { if (this.w === w) return; if (this.w) this.dr = 0; this.w = w; this.gunH.clear(); this.gun = makeGun(w); this.gunH.add(this.gun); this.rT = -1; this.pump = 0; }
@@ -56,7 +56,7 @@ export class Soldier {
   }
   ground(x, y, z) { const w = Soldier.world; if (!w) return y; const h = w.ray(x, y + 0.6, z, 0, -1, 0, 1.5); if (!h || h.t < 0.02) return y; return y + 0.6 - h.t; }
   home(f, p, yaw, mv, run, out) { // posisi telapak saat badan tepat di atasnya
-    const cr = this.cr, x = f.s * lp(lp(0.15, 0.1 + 0.05 * cr, mv), 0.075, run), z = (1 - mv) * (f.s < 0 ? -0.13 - 0.1 * cr : 0.13 + 0.14 * cr) - 0.01, c = Math.cos(yaw), s = Math.sin(yaw); out[0] = p.x + x * c + z * s; out[2] = p.z - x * s + z * c; out[3] = yaw + (1 - mv) * (f.s < 0 ? 0.1 : -0.45); return out;
+    const cr = this.cr, x = f.s * lp(lp(0.112 + 0.04 * cr, 0.1 + 0.05 * cr, mv), 0.075, run), z = (1 - mv) * (f.s < 0 ? -0.055 - 0.175 * cr : 0.055 + 0.215 * cr) - 0.01, c = Math.cos(yaw), s = Math.sin(yaw); out[0] = p.x + x * c + z * s; out[2] = p.z - x * s + z * c; out[3] = yaw + (1 - mv) * (f.s < 0 ? 0.12 : -0.2 - 0.25 * cr); return out;
   }
   live(p, dt, t) {
     const B = this.b, k = (r) => 1 - Math.exp(-r * dt), F = this.f; this.yaw = p.yaw;
@@ -93,7 +93,7 @@ export class Soldier {
     // ── badan ──
     const w2 = 4 * PI * (ph - duty / 2), bob = (-0.034 * run * Math.cos(w2) + 0.014 * (mv - run) * Math.cos(w2)) * (1 - this.air), tw = -Math.cos(2 * PI * (ph - duty * 0.1)) * (0.1 + 0.1 * run) * mv, sway = Math.cos(2 * PI * (ph - duty / 2)) * mv; const fw = sp > 0.1 ? -lz / sp : 0;
     const lean = 0.05 + (0.13 * run * Math.max(-0.4, fw)) + 0.36 * cr - this.sLean.to(cl(laz * 0.02, -0.24, 0.24), dt), roll = this.sRoll.to(cl(lax * 0.018 - lx * 0.006, -0.2, 0.2), dt), dip = cl(this.sDip.to(0, dt), -0.3, 0.05), hp = cl(this.hP.to(0, dt), -0.5, 0.5), hr = cl(this.hR.to(0, dt), -0.45, 0.45), hy = cl(this.hY.to(0, dt), -0.4, 0.4), hh = cl(this.hH.to(0, dt), -0.6, 0.6), br = Math.sin(t * 1.6 + this.f[0].o + this.team.length);
-    const drop = cl(Math.min(this.f[0].y, this.f[1].y) - this.y, -0.22, 0) * 0.45; let H = 0.958 + drop - 0.4 * cr + bob - 0.02 * run + dip - 0.03 * this.air + 0.003 * br; const hx = -sway * 0.028 * (1 - run * 0.5) + 0.02 * (1 - mv), hz = 0.02 + 0.12 * cr - (0.02 + 0.03 * run) * Math.max(0, fw) * mv, cb = Math.cos(ly), sb = Math.sin(ly);
+    const drop = cl(Math.min(this.f[0].y, this.f[1].y) - this.y, -0.22, 0) * 0.45; let H = 0.958 + drop - 0.4 * cr + bob - 0.02 * run + dip - 0.03 * this.air + 0.003 * br; const hx = -sway * 0.028 * (1 - run * 0.5) + 0.02 * (1 - mv) * cr, hz = 0.02 + 0.12 * cr - (0.02 + 0.03 * run) * Math.max(0, fw) * mv, cb = Math.cos(ly), sb = Math.sin(ly);
     // telapak dalam ruang badan; pinggul turun secukupnya supaya kaki yang menapak sampai
     const inA = this.air; for (const f of F) { const dx = f.x - p.x, dz = f.z - p.z; let x = dx * cs - dz * sn, z = dx * sn + dz * cs, y = f.y - this.y + SOLE + f.lift + f.up; if (inA > 0.01) { const tk = f.s < 0 ? 0.3 : 0.16; const qx = f.s * 0.11, qz = f.s < 0 ? -0.16 : 0.2; x = lp(x, qx * cb + qz * sb + lx * 0.02, inA); z = lp(z, -qx * sb + qz * cb + lz * 0.02, inA); y = lp(y, SOLE + tk, inA); } f.lx = x; f.ly = y; f.lz = z; if (!f.sw && inA < 0.3) { const jx = hx + f.s * 0.105 * cb, jz = hz - f.s * 0.105 * sb, d2 = Math.min(0.5, (x - jx) ** 2 + (z - jz) ** 2), top = y + Math.sqrt(LEG * LEG - d2) + 0.035; if (H > top) H = Math.max(top, H - 0.24); } }
     B.hips.position.set(hx, H, hz); const pit = p.pitch; this.rot('hips', -lean * 0.3 + hp * 0.25, ly + tw, sway * 0.04 * (1 - run * 0.4) + roll * 0.5 + hr * 0.3);

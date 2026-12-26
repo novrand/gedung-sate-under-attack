@@ -14,7 +14,7 @@ for (const [s, n] of [[-1, 'L'], [1, 'R']]) { const S = [s * 0.195, 1.445, 0.015
 export const HQ = Object.fromEntries([[-1, 'L'], [1, 'R']].map(([s, n]) => [n, new THREE.Quaternion().setFromUnitVectors(new V(...ELBOW[n]).normalize(), new V(-s * AD[0], -AD[1], 0))]));
 const PAL = { blue: { u: [0.115, 0.17, 0.28], u2: [0.085, 0.127, 0.21], v: [0.062, 0.07, 0.083], h: [0.08, 0.12, 0.2], a: [0.1, 0.36, 0.95] }, red: { u: [0.3, 0.105, 0.083], u2: [0.215, 0.075, 0.059], v: [0.094, 0.073, 0.058], h: [0.2, 0.066, 0.054], a: [0.95, 0.12, 0.06] } };
 const webc = (c) => c.v.map((q) => q * 1.55 + 0.012), BLK = [0.028, 0.028, 0.03], KNEE = [0.036, 0.036, 0.038];
-const TONE = [[0.47, 0.285, 0.185], [0.37, 0.212, 0.132], [0.54, 0.345, 0.232], [0.42, 0.25, 0.158]];
+const TONE = [[0.46, 0.295, 0.205], [0.37, 0.222, 0.146], [0.52, 0.345, 0.246], [0.42, 0.258, 0.172]];
 
 // kotak membulat, dengan uv dalam meter
 let LV = 0; // tingkat rincian yang sedang dibuat: 0 dekat, 1 sedang, 2 jauh
@@ -40,7 +40,7 @@ function* build(team, far) {
   // batang tubuh
   ell('hips', [0, 0.965, 0.008], [0.162, 0.115, 0.118], c.u, 0.03, { f: 0.003 }); for (const s of [-1, 1]) ell('hips', [s * 0.07, 0.925, 0.055], [0.086, 0.09, 0.082], c.u, 0.05); cap('spine', [0, 1.0, 0.01], [0, 1.2, 0.012], 0.133, 0.143, c.u, 0.05, { fo: [0.007, 0.003, 0.004] }); ell('chest', [0, 1.33, 0.018], [0.186, 0.17, 0.128], c.u, 0.05); cap('chest', [-0.145, 1.452, 0.018], [0.145, 1.452, 0.018], 0.07, 0.07, c.u, 0.06); for (const s of [-1, 1]) cap('chest', [s * 0.125, 1.475, 0.03], [s * 0.035, 1.53, 0.022], 0.042, 0.048, c.u, 0.045);
   // kerah berdiri, terbuka di leher
-  cap('chest', [0, 1.495, 0.02], [0, 1.518, 0.014], 0.082, 0.079, c.u2, 0.012); cap('chest', [0, 1.568, 0.01], [0, 1.68, 0.0], 0.06, 0.07, c.u2, 0.005, { op: 'sub' });
+  cap('chest', [0, 1.495, 0.02], [0, 1.518, 0.014], 0.088, 0.086, c.u2, 0.012); box('chest', [0, 1.605, 0.01], [0.1, 0.052, 0.1], 0.006, c.u2, 0.01, { op: 'sub' }); cap('chest', [0, 1.568, 0.012], [0, 1.68, 0.0], 0.06, 0.07, c.u2, 0.008, { op: 'sub' });
   // rompi pelat: depan, belakang, ikat pinggang rompi, tali bahu
   box('chest', [0, 1.315, -0.112], [0.128, 0.15, 0.034], 0.026, c.v, 0.012, { pri: 0.004, ...web }); box('chest', [0, 1.315, 0.142], [0.132, 0.155, 0.032], 0.026, c.v, 0.012, { pri: 0.004, ...web }); box('spine', [0, 1.17, 0.012], [0.176, 0.076, 0.146], 0.075, c.v, 0.012, { pri: 0.004, ...web });
   for (const s of [-1, 1]) { cap('chest', [s * 0.088, 1.44, -0.112], [s * 0.1, 1.522, -0.035], 0.027, 0.026, c.v, 0.012, { pri: 0.006, ...web }); cap('chest', [s * 0.1, 1.522, -0.035], [s * 0.1, 1.525, 0.055], 0.026, 0.026, c.v, 0.012, { pri: 0.006, ...web }); cap('chest', [s * 0.1, 1.525, 0.055], [s * 0.09, 1.44, 0.145], 0.026, 0.028, c.v, 0.012, { pri: 0.006, ...web }); }
@@ -98,7 +98,7 @@ function* build(team, far) {
 const FACE = [
   { tone: 0, brow: 1, goggles: 'up', head: 1 }, // wajah terbuka
   { tone: 1, brow: 1.15, gaiter: 1, glasses: 1, head: 1 }, // penutup leher sampai hidung, kacamata
-  { tone: 3, brow: 1.1, mous: 1, stub: 0.5, goggles: 'up', head: 1 }, // berkumis
+  { tone: 3, brow: 1.1, mous: 1, goggles: 'up', head: 1 }, // berkumis
   { tone: 2, brow: 1, bala: 1, goggles: 'down' }, // balaclava, kacamata pelindung terpasang
 ];
 export const FACES = FACE.length;
@@ -106,34 +106,28 @@ function* buildHead(team, id, far) {
   LV = far;
   const c = PAL[team], F = FACE[id], sk = TONE[F.tone], dk = (k) => sk.map((q) => q * k), KNIT = [0.05, 0.05, 0.052], HAIR = [0.02, 0.016, 0.014], P = [], S = { ty: SKIN }, prim = (t) => (o, col, k, x) => P.push({ t, ...o, col, k, ty: SKIN, ...x });
   const cap = (a, b, r, r2, k = 0.02, x = {}, col = sk) => prim('cap')({ a, b, r, r2 }, col, k, x), ell = (q, s, k = 0.02, x = {}, col = sk) => prim('ell')({ c: q, s }, col, k, x), box = (q, s, r, k, x = {}, col = sk) => prim('box')({ c: q, s, r }, col, k, x);
-  ell([0, 1.695, 0.012], [0.077, 0.095, 0.096], 0.02); ell([0, 1.636, -0.024], [0.0635, 0.086, 0.066], 0.03); cap([0, 1.46, 0.024], [0, 1.6, 0.014], 0.057, 0.054, 0.03);
+  ell([0, 1.695, 0.012], [0.077, 0.095, 0.096], 0.02); ell([0, 1.636, -0.024], [0.0635, 0.086, 0.066], 0.03); cap([0, 1.46, 0.02], [0, 1.6, 0.014], 0.05, 0.054, 0.03);
   for (const s of [-1, 1]) {
-    cap([s * 0.052, 1.608, 0.002], [s * 0.017, 1.5675, -0.062], 0.0165, 0.0155, 0.025); ell([s * 0.045, 1.641, -0.06], [0.02, 0.016, 0.02], 0.022); // rahang, tulang pipi
+    cap([s * 0.05, 1.609, 0.002], [s * 0.016, 1.5675, -0.0625], 0.0165, 0.0155, 0.026); ell([s * 0.045, 1.641, -0.06], [0.02, 0.016, 0.02], 0.022); // rahang, tulang pipi
     cap([s * 0.044, 1.6835, -0.068], [s * 0.014, 1.681, -0.0845], 0.0085, 0.0085, 0.014); // alis
     ell([s * 0.0315, 1.6635, -0.0965], [0.0175, 0.0115, 0.0145], 0.01, { op: 'sub' }); ell([s * 0.0205, 1.578, -0.03], [0.02, 0.026, 0.03], 0.03, {});
     ell([s * 0.079, 1.652, 0.014], [0.009, 0.03, 0.018], 0.008); // telinga
   }
   ell([0, 1.5635, -0.0735], [0.019, 0.0145, 0.0155], 0.016); cap([0, 1.676, -0.083], [0, 1.6365, -0.1035], 0.0072, 0.0105, 0.01); ell([0, 1.632, -0.1015], [0.0118, 0.0095, 0.0115], 0.006); for (const s of [-1, 1]) { ell([s * 0.0112, 1.6295, -0.0945], [0.0078, 0.0072, 0.0092], 0.005); ell([s * 0.006, 1.6225, -0.1015], [0.0032, 0.003, 0.0045], 0.003, { op: 'sub' }); } // hidung
   // mulut
-  const lip = [0.74, 0.47, 0.46].map((k, i) => sk[i] * k); ell([0, 1.6, -0.0785], [0.031, 0.021, 0.0155], 0.016); for (const s of [-1, 1]) { cap([0, 1.603, -0.0928], [s * 0.0265, 1.5985, -0.0795], 0.0042, 0.0022, 0.005, { pri: 0.0005 }, lip); cap([0, 1.594, -0.0918], [s * 0.0235, 1.597, -0.0805], 0.0052, 0.0025, 0.005, { pri: 0.0005 }, lip); cap([0, 1.5985, -0.0985], [s * 0.011, 1.5982, -0.0955], 0.0012, 0.0008, 0.0025, { op: 'sub' }); }
+  ell([0, 1.6, -0.0785], [0.031, 0.021, 0.0155], 0.016); for (const s of [-1, 1]) { cap([0, 1.603, -0.0928], [s * 0.0265, 1.5985, -0.0795], 0.0042, 0.0022, 0.005, { pri: 0.0005 }); cap([0, 1.594, -0.0918], [s * 0.0235, 1.597, -0.0805], 0.0052, 0.0025, 0.005, { pri: 0.0005 }); cap([0, 1.5985, -0.0985], [s * 0.011, 1.5982, -0.0955], 0.0012, 0.0008, 0.0025, { op: 'sub' }); }
   const paint = (t, o, col, m, k = 0.004, ty) => P.push({ t, ...o, col, mix: m, k, op: 'paint', ty });
-  for (const s of [-1, 1]) { paint('cap', { a: [s * 0.0145, 1.6825, -0.093], b: [s * 0.034, 1.6885, -0.085], r: 0.0043 * F.brow, r2: 0.004 * F.brow }, HAIR, 0.86); paint('cap', { a: [s * 0.034, 1.6885, -0.085], b: [s * 0.0505, 1.6815, -0.068], r: 0.004 * F.brow, r2: 0.0022 }, HAIR, 0.86); paint('ell', { c: [s * 0.032, 1.663, -0.088], s: [0.02, 0.012, 0.014] }, dk(0.62), 0.45, 0.008); paint('ell', { c: [s * 0.046, 1.63, -0.075], s: [0.02, 0.016, 0.02] }, [sk[0] * 1.12, sk[1] * 0.93, sk[2] * 0.9], 0.6, 0.02); }
-  paint('ell', { c: [0, 1.5985, -0.086], s: [0.0285, 0.0105, 0.02] }, lip, 0.9, 0.004); paint('box', { c: [0, 1.5985, -0.088], s: [0.0255, 0.0027, 0.02], r: 0.001 }, dk(0.2), 0.92, 0.0032);
-  paint('ell', { c: [0, 1.632, -0.106], s: [0.013, 0.011, 0.012] }, [sk[0] * 1.08, sk[1] * 0.9, sk[2] * 0.88], 0.5, 0.01);
   paint('box', { c: [0, 1.715, 0.058], s: [0.1, 0.055, 0.062], r: 0.02 }, HAIR, 0.93, 0.008, WEB);
-  if (F.stub) { paint('ell', { c: [0, 1.585, -0.05], s: [0.062, 0.034, 0.062] }, [0.06, 0.05, 0.045], F.stub * 0.55, 0.02); paint('ell', { c: [0, 1.598, -0.092], s: [0.018, 0.0085, 0.012] }, lip, 0.7, 0.003); }
-  if (F.mous) for (const s of [-1, 1]) cap([s * 0.003, 1.6135, -0.0965], [s * 0.024, 1.6065, -0.0845], 0.0052, 0.003, 0.004, { pri: 0.001, ty: WEB }, HAIR);
+  if (F.mous) for (const s of [-1, 1]) cap([s * 0.003, 1.6135, -0.0965], [s * 0.024, 1.6065, -0.0845], 0.0046, 0.0024, 0.006);
   // kain rajut: dari leher sampai hidung, atau menutup semua kecuali mata
   const knit = { ty: WEB, pri: 0.0012 }; if (F.gaiter || F.bala) { ell([0, 1.606, -0.022], [0.0675, 0.06, 0.0735], 0.012, knit, KNIT); cap([0, 1.46, 0.024], [0, 1.6, 0.014], 0.0595, 0.0585, 0.02, { ...knit, fo: [0.004, 0.003, 0.004] }, KNIT); cap([0, 1.635, -0.088], [0, 1.598, -0.09], 0.0145, 0.018, 0.022, knit, KNIT); paint('box', { c: [0, 1.545, -0.02], s: [0.12, 0.098, 0.12], r: 0.01, rx: 0.16 }, KNIT, 1, 0.004, WEB); }
   if (F.bala) { ell([0, 1.7, 0.012], [0.0805, 0.0985, 0.0995], 0.006, knit, KNIT); paint('box', { c: [0, 1.7, 0.06], s: [0.12, 0.12, 0.128], r: 0.01 }, KNIT, 1, 0.005, WEB); paint('box', { c: [0, 1.73, -0.02], s: [0.12, 0.035, 0.12], r: 0.01 }, KNIT, 1, 0.005, WEB); }
+  // kelopak menyatu dengan wajah; bola matanya dilukis di atasnya (skinmat.js)
+  if (F.goggles !== 'down') for (const s of [-1, 1]) ell([s * 0.0318, 1.6632, -0.0785], [0.0142, 0.0128, 0.0128], 0.008);
   P.push({ t: 'ell', c: [0, 1.722, 0.016], s: [0.112, 0.085, 0.13], k: 0.001, op: 'occ' });
-  const lo = [-0.105, 1.462, -0.135], hi = [0.105, 1.765, 0.128], h0 = yield* sdfGen(P, lo, hi, [0.0044, 0.0092, 0.0135][far], { types: true }), { shade } = h0.userData;
+  const lo = [-0.105, 1.462, -0.135], hi = [0.105, 1.765, 0.128], h0 = yield* sdfGen(P, lo, hi, [0.0034, 0.0092, 0.0135][far], { types: true }), { shade } = h0.userData;
   { const p = h0.attributes.position, I = h0.index.array, o = []; for (let i = 0; i < I.length; i += 3) if (Math.min(p.getY(I[i]), p.getY(I[i + 1]), p.getY(I[i + 2])) < 1.728) o.push(I[i], I[i + 1], I[i + 2]); h0.setIndex(o); } // yang tertutup helm dibuang
   const R = [h0], add = (col, ty, ...gs) => { for (const g of gs) R.push(part(g, col, ty, shade)); };
-  // bola mata: kutubnya menghadap ke depan, cincin terdalam pupil lalu iris
-  if (F.goggles !== 'down') for (const s of [-1, 1]) { const g = new THREE.SphereGeometry(0.0121, far ? 8 : 18, far ? 6 : 16); g.rotateX(-PI / 2); add([0.5, 0.46, 0.42], GLASS, g); const q = g.attributes.position, k = g.attributes.color, m = g.attributes.ma; for (let i = 0; i < q.count; i++) { const a = Math.acos(Math.min(1, -q.getZ(i) / 0.0121)); if (a < 0.25) k.setXYZ(i, 0.006, 0.005, 0.005); else if (a < 0.5) k.setXYZ(i, 0.07, 0.034, 0.018); m.setX(i, 0.8); } g.translate(s * 0.0318, 1.6632, -0.0782);
-    // kelopak: dua cangkang bola yang menyisakan celah berbentuk buah badam, tepinya digelapkan bulu mata
-    for (const [up, th, tilt] of [[1, 1.2, 0.1], [-1, 1.24, 0.03]]) { const l = new THREE.SphereGeometry(0.0134, far ? 8 : 20, far ? 4 : 9, 0, PI * 2, 0, th); if (up < 0) l.rotateX(PI); l.rotateX(-tilt * up); l.rotateZ(-s * 0.07); add(dk(0.86), SKIN, l); const q = l.attributes.position, k = l.attributes.color, N = far ? 8 : 20, m = q.count - N - 1; for (let i = m; i < q.count; i++) k.setXYZ(i, ...(up > 0 ? [0.03, 0.02, 0.016] : dk(0.5))); l.translate(s * 0.0318, 1.6632, -0.0782); } }
   // helm: tempurung berlapis kain, tepi depan dan pelindung telinga
   const H = [], hp = (o) => H.push({ col: c.h, ty: CLOTH, k: 0.01, ...o }); hp({ t: 'ell', c: [0, 1.708, 0.014], s: [0.119, 0.114, 0.138] }); hp({ t: 'cap', a: [-0.055, 1.722, -0.106], b: [0.055, 1.722, -0.106], r: 0.008, k: 0.03 }); hp({ t: 'box', c: [0, 1.62, -0.12], s: [0.2, 0.0885, 0.09], r: 0.004, k: 0.006, op: 'sub' }); hp({ t: 'box', c: [0, 1.57, 0.0], s: [0.2, 0.1165, 0.058], r: 0.02, k: 0.01, op: 'sub' }); hp({ t: 'box', c: [0, 1.53, 0.12], s: [0.2, 0.115, 0.1], r: 0.01, k: 0.01, op: 'sub' }); hp({ t: 'ell', c: [0, 1.694, 0.012], s: far ? [0.085, 0.09, 0.105] : [0.1, 0.103, 0.12], k: 0.003, op: 'sub' });
   if (F.goggles) { const q = (o) => (F.goggles === 'up' ? { ...o, c: [0, 1.773, o.c[2] - 0.001], s: [o.s[0] * 0.95, o.s[1] * 0.85, o.s[2]], rx: -0.42 } : { ...o, c: [0, o.c[1] - 0.002, o.c[2] - 0.006], pri: 0.012 }); H.push({ ...q({ t: 'box', c: [0, 1.6635, -0.0885], s: [0.077, 0.033, 0.026], r: 0.02 }), col: BLK, ty: HARD, k: 0.002, pri: F.goggles === 'up' ? 0.002 : 0.014 }); H.push({ ...q({ t: 'ell', c: [0, 1.6635, -0.09], s: [0.069, 0.0255, 0.033] }), col: [0.02, 0.018, 0.012], ty: GLASS, k: 0.0015, pri: F.goggles === 'up' ? 0.002 : 0.016 }); }
