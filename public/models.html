@@ -17,5 +17,5 @@ const oc=new OrbitControls(v.cam,v.r.domElement);oc.target.set(0,1,30);oc.minDis
 const wajah=window.wajah=(i)=>{const h=new THREE.Vector3(0,.08,0).applyMatrix4(S[i].s.b.head.matrixWorld),d=new THREE.Vector3(-Math.sin(S[i].p.yaw),.05,-Math.cos(S[i].p.yaw));oc.target.copy(h);v.cam.position.copy(h).addScaledVector(d,.95).add(new THREE.Vector3(.3,0,0));v.cam.fov=30;v.cam.updateProjectionMatrix();oc.update()};
 v.r.domElement.addEventListener('dblclick',(e)=>{const m=new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);let b=-1,bd=.25;S.forEach(({s},i)=>{const q=new THREE.Vector3().setFromMatrixPosition(s.b.chest.matrixWorld).project(v.cam),d=Math.hypot((q.x-m.x)*v.cam.aspect,(q.y-m.y)*.4);if(d<bd){bd=d;b=i}});if(b>=0)wajah(b)});
 let l=performance.now();
-(function f(){const n=performance.now(),dt=Math.min(.05,(n-l)/1000);l=n;if(!diam){S.forEach(({s,p},i)=>{jalan(p,i,n/1000,dt);s.update(p,dt,n/1000)});if(oc.enabled)oc.update();v.render(false,dt);}requestAnimationFrame(f)})();
+(function f(){const n=performance.now(),dt=Math.min(.05,(n-l)/1000);l=n;if(!diam){S.forEach(({s,p},i)=>{jalan(p,i,n/1000,dt);if((i===0||i===5)&&!s.mim.talk&&Math.random()<dt/5)s.say(1.2+Math.random()*1.5);s.update(p,dt,n/1000)});if(oc.enabled)oc.update();v.render(false,dt);}requestAnimationFrame(f)})();
 </script>

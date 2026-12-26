@@ -94,11 +94,11 @@ function* build(team, far) {
   for (const g of R) if (!g.userData.sd) dust(g, 0.36); const g = mergeGeometries([body, ...R]); g.computeBoundingSphere(); return g; yield;
 }
 
-// ── kepala ── dalam ruang tulang kepala; bagian leher masuk ke kerah
+// ── kepala ── dalam ruang tulang kepala; bagian leher masuk ke kerah. pipi, rahang, hidung: selisih proporsi tiap wajah (meter)
 const FACE = [
-  { tone: 0, brow: 1, goggles: 'up', head: 1 }, // wajah terbuka
+  { tone: 0, brow: 1, goggles: 'up', head: 1, pipi: 0, rahang: -0.0015, hidung: -0.0004 }, // wajah terbuka
   { tone: 1, brow: 1.15, gaiter: 1, glasses: 1, head: 1 }, // penutup leher sampai hidung, kacamata
-  { tone: 3, brow: 1.1, mous: 1, goggles: 'up', head: 1 }, // berkumis
+  { tone: 3, brow: 1.1, mous: 1, goggles: 'up', head: 1, pipi: 0.0022, rahang: 0.001, hidung: 0.0012 }, // berkumis
   { tone: 2, brow: 1, bala: 1, goggles: 'down' }, // balaclava, kacamata pelindung terpasang
 ];
 export const FACES = FACE.length;
@@ -107,15 +107,18 @@ function* buildHead(team, id, far) {
   const c = PAL[team], F = FACE[id], sk = TONE[F.tone], dk = (k) => sk.map((q) => q * k), KNIT = [0.05, 0.05, 0.052], HAIR = [0.02, 0.016, 0.014], P = [], S = { ty: SKIN }, prim = (t) => (o, col, k, x) => P.push({ t, ...o, col, k, ty: SKIN, ...x });
   const cap = (a, b, r, r2, k = 0.02, x = {}, col = sk) => prim('cap')({ a, b, r, r2 }, col, k, x), ell = (q, s, k = 0.02, x = {}, col = sk) => prim('ell')({ c: q, s }, col, k, x), box = (q, s, r, k, x = {}, col = sk) => prim('box')({ c: q, s, r }, col, k, x);
   ell([0, 1.695, 0.012], [0.077, 0.095, 0.096], 0.02); ell([0, 1.636, -0.024], [0.0635, 0.086, 0.066], 0.03); cap([0, 1.46, 0.02], [0, 1.6, 0.014], 0.05, 0.054, 0.03);
+  const { pipi = 0, rahang = 0, hidung = 0 } = F;
   for (const s of [-1, 1]) {
-    cap([s * 0.05, 1.609, 0.002], [s * 0.016, 1.5675, -0.0625], 0.0165, 0.0155, 0.026); ell([s * 0.045, 1.641, -0.06], [0.02, 0.016, 0.02], 0.022); // rahang, tulang pipi
+    const u = s * 0.0006; // kiri dan kanan tidak persis sama
+    cap([s * (0.0475 + rahang), 1.611 + u, 0.0], [s * 0.0135, 1.5665, -0.063], 0.0162, 0.014, 0.026); ell([s * 0.0425, 1.6385 + u, -0.0575], [0.0215, 0.018, 0.0205], 0.027); // rahang, tulang pipi
+    ell([s * (0.0385 + pipi * 0.6), 1.611 + u, -0.044], [0.0155 + pipi, 0.026, 0.0215 + pipi * 0.6], 0.024); ell([s * 0.0285, 1.6105 + u, -0.0785], [0.0115, 0.0135, 0.0085], 0.013); // pipi lunak, tonjolan di samping mulut
     cap([s * 0.044, 1.6835, -0.068], [s * 0.014, 1.681, -0.0845], 0.0085, 0.0085, 0.014); // alis
-    ell([s * 0.0315, 1.6635, -0.0965], [0.0175, 0.0115, 0.0145], 0.01, { op: 'sub' }); ell([s * 0.0205, 1.578, -0.03], [0.02, 0.026, 0.03], 0.03, {});
+    ell([s * 0.0315, 1.6635, -0.0965], [0.0175, 0.0115, 0.0145], 0.01, { op: 'sub' }); ell([s * 0.02, 1.577, -0.032], [0.021, 0.024, 0.029], 0.03);
     ell([s * 0.079, 1.652, 0.014], [0.009, 0.03, 0.018], 0.008); // telinga
   }
-  ell([0, 1.5635, -0.0735], [0.019, 0.0145, 0.0155], 0.016); cap([0, 1.676, -0.083], [0, 1.6365, -0.1035], 0.0072, 0.0105, 0.01); ell([0, 1.632, -0.1015], [0.0118, 0.0095, 0.0115], 0.006); for (const s of [-1, 1]) { ell([s * 0.0112, 1.6295, -0.0945], [0.0078, 0.0072, 0.0092], 0.005); ell([s * 0.006, 1.6225, -0.1015], [0.0032, 0.003, 0.0045], 0.003, { op: 'sub' }); } // hidung
+  ell([0, 1.5635, -0.0735], [0.019, 0.0145, 0.0155], 0.016); cap([0, 1.676, -0.083], [0, 1.6365, -0.1035], 0.0072, 0.0105, 0.01); ell([0, 1.632, -0.1015], [0.0112 + hidung, 0.0092, 0.0112], 0.008); for (const s of [-1, 1]) { ell([s * (0.0112 + hidung), 1.6293 + s * 0.0003, -0.0943], [0.0076, 0.007, 0.0092], 0.007); ell([s * 0.006, 1.6225, -0.1015], [0.0032, 0.003, 0.0045], 0.003, { op: 'sub' }); } // hidung
   // mulut
-  ell([0, 1.6, -0.0785], [0.031, 0.021, 0.0155], 0.016); for (const s of [-1, 1]) { cap([0, 1.603, -0.0928], [s * 0.0265, 1.5985, -0.0795], 0.0042, 0.0022, 0.005, { pri: 0.0005 }); cap([0, 1.594, -0.0918], [s * 0.0235, 1.597, -0.0805], 0.0052, 0.0025, 0.005, { pri: 0.0005 }); cap([0, 1.5985, -0.0985], [s * 0.011, 1.5982, -0.0955], 0.0012, 0.0008, 0.0025, { op: 'sub' }); }
+  ell([0, 1.6, -0.0785], [0.031, 0.021, 0.0155], 0.016); for (const s of [-1, 1]) { cap([0, 1.603, -0.0928], [s * 0.0265, 1.5985, -0.0795], 0.0042, 0.0022, 0.005, { pri: 0.0005 }); cap([0, 1.594, -0.0918], [s * 0.0235, 1.597, -0.0805], 0.0052, 0.0025, 0.005, { pri: 0.0005 }); }
   const paint = (t, o, col, m, k = 0.004, ty) => P.push({ t, ...o, col, mix: m, k, op: 'paint', ty });
   paint('box', { c: [0, 1.715, 0.058], s: [0.1, 0.055, 0.062], r: 0.02 }, HAIR, 0.93, 0.008, WEB);
   if (F.mous) for (const s of [-1, 1]) cap([s * 0.003, 1.6135, -0.0965], [s * 0.024, 1.6065, -0.0845], 0.0046, 0.0024, 0.006);
@@ -137,7 +140,7 @@ function* buildHead(team, id, far) {
   if (F.goggles && !far) add(BLK, WEB, loop(hs, F.goggles === 'up' ? [0, 1.752, 0.012] : [0, 1.712, 0.012], [1, 0, 0], [0, F.goggles === 'up' ? -0.12 : -0.1, 1], 0.024, 0.003, 0.19, 30)); yield;
   if (F.goggles !== 'up') add(BLK, HARD, at(rb(0.036, 0.042, 0.014, 0.005), 0, 1.752, -0.121, 0, -0.32), at(rb(0.022, 0.018, 0.018, 0.004), 0, 1.747, -0.131, 0, -0.32)); yield;
   for (const s of [-1, 1]) { yield; add(BLK, HARD, at(rb(0.01, 0.02, 0.12, 0.004), s * 0.1185, 1.708, 0.02, 0, 0.05)); if (F.head) { const g = new THREE.SphereGeometry(1, far ? 8 : 16, far ? 6 : 12); g.scale(0.021, 0.037, 0.031); g.computeVertexNormals(); g.translate(s * 0.094, 1.653, 0.012); add(BLK, HARD, g, at(cyl(0.0235, 0.0235, 0.008, far ? 8 : 16), s * 0.113, 1.653, 0.012, 0, 0, PI / 2)); add([0.045, 0.043, 0.04], WEB, at(cyl(0.032, 0.032, 0.02, far ? 8 : 16), s * 0.081, 1.653, 0.012, 0, 0, PI / 2)); } }
-  if (F.head && !far) { add(BLK, HARD, tube([[-0.1, 1.638, -0.01], [-0.093, 1.612, -0.05], [-0.066, 1.597, -0.088], [-0.036, 1.595, -0.104]], 0.0022, 14, 5)); const m = new THREE.SphereGeometry(0.0085, 10, 8); m.scale(1.3, 1, 1); m.translate(-0.03, 1.595, -0.1065); add(BLK, WEB, m); } yield;
+  if (F.head && !far) { add(BLK, HARD, tube([[-0.1, 1.638, -0.01], [-0.093, 1.612, -0.05], [-0.066, 1.597, -0.088], [-0.036, 1.595, -0.104]], 0.0022, 14, 5)); const m = new THREE.SphereGeometry(0.0085, 10, 8); m.scale(1.3, 1, 1); m.translate(-0.03, 1.595, -0.1065); add(BLK, [0, 0.55, 0.45, 0], m); } yield; // busa mikrofon: tidak ikut gerak rahang
   // tali dagu
   if (!far) { const st = [0.05, 0.047, 0.042], sd = h0.userData.sd, on = (p) => { const q = new V(...p), e = 0.002; for (let i = 0; i < 6; i++) { const d = sd(q.x, q.y, q.z) - 0.0022, n = new V(sd(q.x + e, q.y, q.z) - sd(q.x - e, q.y, q.z), sd(q.x, q.y + e, q.z) - sd(q.x, q.y - e, q.z), sd(q.x, q.y, q.z + e) - sd(q.x, q.y, q.z - e)).normalize(); q.addScaledVector(n, -d); } return [q.x, q.y, q.z]; };
     const line = (a, b, n = 7) => tube(Array.from({ length: n }, (_, i) => on(a.map((q, j) => q + (b[j] - q) * i / (n - 1)))), 0.0034, 18, 5); for (const s of [-1, 1]) add(st, WEB, line([s * 0.074, 1.69, -0.035], [s * 0.052, 1.585, -0.03]), line([s * 0.052, 1.585, -0.03], [0, 1.552, -0.055]), line([s * 0.07, 1.63, 0.05], [s * 0.052, 1.585, -0.03])); }

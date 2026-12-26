@@ -112,7 +112,7 @@ Server yang menentukan gerak, peluru, dan kerusakan. Klien hanya mengirim input,
 
 Mengubah senjata: `shared/weapons.js`. Mengubah tembok atau lampu: berkas tempatnya di `shared/maps/`, lalu jalankan `npm run bake` (atau satu tempat saja: `npm run bake -- negara`) supaya cahaya di dalam gedung ikut berubah. Arah dan warna matahari (`SUN`, `SUNC`) ada di berkas yang sama dan juga perlu `npm run bake`. Awan dan gunung: `public/js/sky.js`. Potret dan ikon senjata di HUD difoto dari model 3D saat memuat: `public/js/icons.js`. Lama ronde, uang, dan jumlah pemain ada di bagian atas `server/room.js`.
 
-Bentuk prajurit: `public/js/body.js` (badan, empat wajah, perlengkapan, tiga tingkat rincian menurut jarak), `public/js/hands.js` (tangan berjari, dipakai juga untuk sudut pandang pertama), dan `public/js/skinmat.js` (kulit, kain loreng, kaca). Lihat dari dekat di `/models.html`.
+Bentuk prajurit: `public/js/body.js` (badan, empat wajah, perlengkapan, tiga tingkat rincian menurut jarak), `public/js/hands.js` (tangan berjari, dipakai juga untuk sudut pandang pertama), `public/js/skinmat.js` (kulit, kain loreng, kaca), dan `public/js/mimic.js` (kedipan, lirikan, dan raut wajah). Lihat dari dekat di `/models.html`.
 
 Gerakan prajurit: `public/js/soldier.js` (langkah, bobot badan, reaksi tertembak), `public/js/ragdoll.js` (tubuh jatuh), dan `public/js/reload.js` (urutan isi peluru). Semuanya hanya tampilan di klien; area kena tembakan tetap dihitung server di `shared/physics.js`.
 

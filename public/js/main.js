@@ -49,7 +49,7 @@ G.s = (m) => {
   } else if (G.alive && was) { G.alive = false; deadAt = sec(); scoped = false; hud.buy(false); hud.radio(false); }
 };
 G.dead = (m) => { G.killed = m; hud.dead(m, m.by && name(m.by)); };
-G.rd = (m) => { const p = name(m.id); if (!p || !RADIO[m.i]) return; hud.radioMsg(p, m.i, m.z); A.S.radio(); A.say(RADIO[m.i], true); if (m.id !== G.id) calls.set(m.id, { x: RADIO[m.i].replace(/!$/, ''), t: sec() + 3.5 }); };
+G.rd = (m) => { const p = name(m.id); if (!p || !RADIO[m.i]) return; hud.radioMsg(p, m.i, m.z); A.S.radio(); A.say(RADIO[m.i], true); soldiers.get(m.id)?.say(0.7 + RADIO[m.i].length * 0.05); if (m.id !== G.id) calls.set(m.id, { x: RADIO[m.i].replace(/!$/, ''), t: sec() + 3.5 }); };
 G.hit = (m) => { hud.hitmark(m.k, m.h); m.k ? A.S.kill() : A.S.hit(m.h); };
 G.ouch = (m) => { A.S.ouch(); let a = 0; if (m.x !== undefined) a = -Math.atan2(-(m.x - G.st.x), -(m.z - G.st.z)) + yaw; hud.hurt(a, m.d); shake = Math.min(1, shake + 0.3); };
 G.flash = (m) => { if (m.a <= flash) return; flash = m.a; flashD = 0.8 + m.a * 2.6; A.S.ring(m.a); }; G.info = (m) => hud.info(m.x, m.team); G.chat = (m) => hud.chat(m); G.bought = () => A.S.buy();

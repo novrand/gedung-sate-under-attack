@@ -40,7 +40,7 @@ const lay = (dt) => { for (const q of floor) { if (q.t >= 0.45) continue; q.t = 
 // tampilan fitur game: lencana kill beruntun, pesan radio, kartu info pembunuh
 let medal = null, chat = [], calls = [], card = null, menu = null, hint = null;
 const MULTI = [, , ['Dua beruntun!', 'Mantap!'], ['Tiga beruntun!', 'Edan euy!']], med = (n, sp) => { const M = MULTI[n]; medal = { T, n, a: M ? M[0] : sp, b: M ? sp || M[1] : '' }; snd('medal', n); };
-const radio = (who, name, zone, msg, red) => { chat.push([T, name, zone, msg, red]); snd('radio'); if (who) calls.push([T, who, msg.replace(/!$/, '')]); };
+const radio = (who, name, zone, msg, red) => { chat.push([T, name, zone, msg, red]); snd('radio'); if (who) { who.s.say(1.1); calls.push([T, who, msg.replace(/!$/, '')]); } };
 // tembakan sudut pandang pemain
 const P = { w: 'ss1', kick: 0, nf: 0, am: 30 }; function pfire(t, hit) { const w = WEAPONS[P.w], big = w.type === 'sniper' ? 1.7 : w.pellets ? 1.5 : 1; P.am = Math.max(0, P.am - 1); P.nf = t + w.rate; vm.fire(big); P.kick += 0.011 * big; snd('shot', P.w); const m = vm.muzzle(new V()), d = cam.getWorldDirection(new V()); fx.light(m.x, m.y, m.z, 4 * big); shake = Math.min(1, shake + 0.05 * big); for (let i = 0; i < (w.pellets || 1); i++) shootRay(m, cam.position.clone().addScaledVector(d, 60), w.pellets ? 0.09 : 0.012, 0); if (hit) { hitT = T; snd('hit'); if (hit.s && !hit.s.dead) hit.hit([d.x, d.y, d.z], 0.55); } }
 const kill = (who, w, whom, red) => { feed.push([T, who, w, whom, red]); snd('kill'); hitT = T; };
