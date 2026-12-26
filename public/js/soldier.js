@@ -6,6 +6,7 @@ import { reloadPose } from './reload.js';
 import { bodyGeo, headGeo, ready, sculpt, FACES, BN, BI, AD, UA, FA, J, HQ } from './body.js';
 import { WRIST } from './hands.js';
 import { soldierMat, headMat, freeHead } from './skinmat.js';
+import { hasFace, makeFace, pose } from './wajah.js';
 import { Mimic } from './mimic.js';
 import { WEAPONS } from '/shared/weapons.js';
 const PI = Math.PI, V = THREE.Vector3, Qt = THREE.Quaternion;
@@ -31,17 +32,19 @@ export class Soldier {
   constructor(scene, team, id) {
     this.face = id === undefined ? made++ % FACES : [...String(id)].reduce((a, q) => (a * 31 + q.charCodeAt(0)) >>> 0, 7) % FACES; this.far = Soldier.full ? 0 : 1;
     this.g = new THREE.Group(); this.team = team; const B = this.b = {}, list = []; for (const n of BN) { const o = (B[n] = new THREE.Bone()), p = PAR[n]; const j = J[n], pj = p ? J[p] : [0, 0, 0]; o.position.set(j[0] - pj[0], j[1] - pj[1], j[2] - pj[2]); if (p) B[p].add(o); list.push(o); }
-    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), soldierMat()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), headMat(this.face, (this.mim = new Mimic()))); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); scene.add(this.g);
+    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), soldierMat()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), headMat(this.face, (this.mim = new Mimic()))); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); this.skin(); scene.add(this.g);
     this.gunH = new THREE.Group(); this.g.add(this.gunH); this.w = null; this.phase = Math.random(); this.cr = 0; this.dead = 0; this.air = 0; this.kick = 0; this.gp = new V(); this.gq = new Qt(); this.inv = new THREE.Matrix4(); this.mq = new Qt();
     this.vx = this.vz = 0; this.rl = this.ac = this.low = 0; this.rT = -1; this.pump = 0; this.th = 0; this.sl = 0; this.dr = 1; this.hot = 9; this.landed = false;
     this.sLean = new Spring(9, 0.62); this.sRoll = new Spring(9, 0.6); this.sDip = new Spring(15, 0.55); this.hP = new Spring(15, 0.42); this.hR = new Spring(15, 0.42); this.hY = new Spring(14, 0.45); this.hH = new Spring(20, 0.4); this.sGy = new Spring(13, 0.6); this.sGx = new Spring(13, 0.6);
     this.f = [-1, 1].map((s, i) => ({ s, n: FN[i], o: i * 0.5, x: 0, y: 0, z: 0, yaw: 0, sw: false, w: 1, w0: 0, a: [0, 0, 0, 0], t: [0, 0, 0, 0], ray: 0, pit: 0, up: 0 }));
   }
   setTeam(t) { if (t === this.team) return; this.team = t; this.dress(); }
-  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.head.geometry = headGeo(this.team, this.face, this.far); this.head.material.userData.look(this.face); }
+  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.head.geometry = headGeo(this.team, this.face, this.far); this.head.material.userData.look(this.face); this.skin(); }
+  // wajah dari Blender, untuk jarak dekat dan sedang
+  skin() { const m = this.far < 2 && hasFace() ? makeFace(this.face, this.fc) : null, on = !!m; if (on && !this.fc) { this.fc = m; this.fc.castShadow = this.head.castShadow; this.b.head.add(this.fc); } if (this.fc) this.fc.visible = on; if (on) pose(this.fc, this.mim); }
   // berbicara selama s detik
   say(s) { this.mim.say(s); }
-  shadow(on) { this.mesh.castShadow = this.head.castShadow = on; }
+  shadow(on) { this.mesh.castShadow = this.head.castShadow = on; if (this.fc) this.fc.castShadow = on; }
   lod(p) { const c = Soldier.cam; if (!c) return; const e = c.position, d = Math.hypot(p.x - e.x, p.y + 1 - e.y, p.z - e.z) * Math.tan(c.fov * PI / 360) / 0.75 / Soldier.near, m = this.far; const f = d > (m > 0 ? 0.93 : 1.07) ? d > (m > 1 ? 2.85 : 3.15) ? 2 : 1 : 0; if (f !== m && (Soldier.full || ready(this.face, f))) { this.far = f; this.dress(); } }
   setWeapon(w) { if (this.w === w) return; if (this.w) this.dr = 0; this.w = w; this.gunH.clear(); this.gun = makeGun(w); this.gunH.add(this.gun); this.rT = -1; this.pump = 0; }
   fire() { this.kick = 1; this.hot = 0; const I = this.gun?.userData || {}; this.hP.v += I.pistol ? 0.35 : 0.5; if (I.bolt) this.pump = 1; if (I.knife) this.sl = 1; }
@@ -54,8 +57,8 @@ export class Soldier {
   // p: {x,y,z,yaw,pitch,crouch,vx,vz,ground,reload,act}
   update(p, dt, t) {
     this.lod(p);
-    if (this.dead) { if (!this.rag) { this.live(p, 0.0005, t); this.fall(p); } this.dead += dt; if (!this.rag.asleep || this.dead - dt < 0.2) { this.rag.step(dt); this.limp(); if (this.far < 2) this.mim.limp(dt); } return; }
-    this.live(p, dt, t);
+    if (this.dead) { if (!this.rag) { this.live(p, 0.0005, t); this.fall(p); } this.dead += dt; if (!this.rag.asleep || this.dead - dt < 0.2) { this.rag.step(dt); this.limp(); if (this.far < 2) this.mim.limp(dt); if (this.fc?.visible) pose(this.fc, this.mim); } return; }
+    this.live(p, dt, t); if (this.fc?.visible) pose(this.fc, this.mim);
   }
   ground(x, y, z) { const w = Soldier.world; if (!w) return y; const h = w.ray(x, y + 0.6, z, 0, -1, 0, 1.5); if (!h || h.t < 0.02) return y; return y + 0.6 - h.t; }
   home(f, p, yaw, mv, run, out) { // posisi telapak saat badan tepat di atasnya

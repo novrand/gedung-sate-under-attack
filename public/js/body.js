@@ -6,6 +6,7 @@ import { boot, mirror } from './boots.js';
 import { at, cyl } from './gfx.js';
 import { handPrims, WRIST, ELBOW } from './hands.js';
 import { CLOTH, SKIN, HARD, WEB, GLASS, LEATHER } from './skinmat.js';
+import { hasFace, kain, onFace } from './wajah.js';
 const PI = Math.PI, V = THREE.Vector3;
 export const BN = ['hips', 'spine', 'chest', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'], BI = Object.fromEntries(BN.map((n, i) => [n, i]));
 export const AD = [0.6, -0.8], UA = 0.285, FA = 0.265, J = { hips: [0, 0.97, 0], spine: [0, 1.1, 0.01], chest: [0, 1.27, 0.015], head: [0, 1.55, 0.01], thighL: [-0.105, 0.93, 0], shinL: [-0.115, 0.5, 0.0], footL: [-0.12, 0.09, 0.03], thighR: [0.105, 0.93, 0], shinR: [0.115, 0.5, 0], footR: [0.12, 0.09, 0.03] };
@@ -103,7 +104,7 @@ const FACE = [
 ];
 export const FACES = FACE.length;
 function* buildHead(team, id, far) {
-  LV = far;
+  LV = far; const NEW = far < 2 && hasFace(); // wajahnya dari Blender: di sini cukup helm dan perlengkapannya
   const c = PAL[team], F = FACE[id], sk = TONE[F.tone], dk = (k) => sk.map((q) => q * k), KNIT = [0.05, 0.05, 0.052], HAIR = [0.02, 0.016, 0.014], P = [], S = { ty: SKIN }, prim = (t) => (o, col, k, x) => P.push({ t, ...o, col, k, ty: SKIN, ...x });
   const cap = (a, b, r, r2, k = 0.02, x = {}, col = sk) => prim('cap')({ a, b, r, r2 }, col, k, x), ell = (q, s, k = 0.02, x = {}, col = sk) => prim('ell')({ c: q, s }, col, k, x), box = (q, s, r, k, x = {}, col = sk) => prim('box')({ c: q, s, r }, col, k, x);
   ell([0, 1.695, 0.012], [0.077, 0.095, 0.096], 0.02); ell([0, 1.636, -0.024], [0.0635, 0.086, 0.066], 0.03); cap([0, 1.46, 0.02], [0, 1.6, 0.014], 0.05, 0.054, 0.03);
@@ -128,11 +129,12 @@ function* buildHead(team, id, far) {
   // kelopak menyatu dengan wajah; bola matanya dilukis di atasnya (skinmat.js)
   if (F.goggles !== 'down') for (const s of [-1, 1]) ell([s * 0.0318, 1.6632, -0.0785], [0.0142, 0.0128, 0.0128], 0.008);
   P.push({ t: 'ell', c: [0, 1.722, 0.016], s: [0.112, 0.085, 0.13], k: 0.001, op: 'occ' });
-  const lo = [-0.105, 1.462, -0.135], hi = [0.105, 1.765, 0.128], h0 = yield* sdfGen(P, lo, hi, [0.0034, 0.0092, 0.0135][far], { types: true }), { shade } = h0.userData;
+  const lo = [-0.105, 1.462, -0.135], hi = [0.105, 1.765, 0.128], h0 = yield* sdfGen(P, lo, hi, NEW ? 0.0135 : [0.0034, 0.0092, 0.0135][far], { types: true }), { shade } = h0.userData;
   { const p = h0.attributes.position, I = h0.index.array, o = []; for (let i = 0; i < I.length; i += 3) if (Math.min(p.getY(I[i]), p.getY(I[i + 1]), p.getY(I[i + 2])) < 1.728) o.push(I[i], I[i + 1], I[i + 2]); h0.setIndex(o); } // yang tertutup helm dibuang
-  const R = [h0], add = (col, ty, ...gs) => { for (const g of gs) R.push(part(g, col, ty, shade)); };
+  const R = NEW ? [] : [h0], add = (col, ty, ...gs) => { for (const g of gs) R.push(part(g, col, ty, shade)); };
+  if (NEW) { const k = kain(id, J.head); if (k) { R.push(part(k.g, KNIT, WEB)); k.ao.forEach((a, i) => k.g.attributes.ma.setX(i, 0.25 + 0.75 * a)); } }
   // helm: tempurung berlapis kain, tepi depan dan pelindung telinga
-  const H = [], hp = (o) => H.push({ col: c.h, ty: CLOTH, k: 0.01, ...o }); hp({ t: 'ell', c: [0, 1.708, 0.014], s: [0.119, 0.114, 0.138] }); hp({ t: 'cap', a: [-0.055, 1.722, -0.106], b: [0.055, 1.722, -0.106], r: 0.008, k: 0.03 }); hp({ t: 'box', c: [0, 1.62, -0.12], s: [0.2, 0.0885, 0.09], r: 0.004, k: 0.006, op: 'sub' }); hp({ t: 'box', c: [0, 1.57, 0.0], s: [0.2, 0.1165, 0.058], r: 0.02, k: 0.01, op: 'sub' }); hp({ t: 'box', c: [0, 1.53, 0.12], s: [0.2, 0.115, 0.1], r: 0.01, k: 0.01, op: 'sub' }); hp({ t: 'ell', c: [0, 1.694, 0.012], s: far ? [0.085, 0.09, 0.105] : [0.1, 0.103, 0.12], k: 0.003, op: 'sub' });
+  const H = [], hp = (o) => H.push({ col: c.h, ty: CLOTH, k: 0.01, ...o }); hp({ t: 'ell', c: [0, 1.708, 0.014], s: [0.119, 0.114, 0.138] }); hp({ t: 'cap', a: [-0.055, 1.722, -0.106], b: [0.055, 1.722, -0.106], r: 0.008, k: 0.03 }); hp({ t: 'box', c: [0, 1.62, -0.12], s: [0.2, 0.0885, 0.09], r: 0.004, k: 0.006, op: 'sub' }); hp({ t: 'box', c: [0, 1.57, 0.0], s: [0.2, 0.1165, 0.058], r: 0.02, k: 0.01, op: 'sub' }); hp({ t: 'box', c: [0, 1.53, 0.12], s: [0.2, 0.115, 0.1], r: 0.01, k: 0.01, op: 'sub' }); hp({ t: 'ell', c: [0, 1.694, 0.012], s: far ? [0.085, 0.09, 0.105] : [0.095, 0.098, 0.113], k: 0.003, op: 'sub' });
   if (F.goggles) { const q = (o) => (F.goggles === 'up' ? { ...o, c: [0, 1.773, o.c[2] - 0.001], s: [o.s[0] * 0.95, o.s[1] * 0.85, o.s[2]], rx: -0.42 } : { ...o, c: [0, o.c[1] - 0.002, o.c[2] - 0.006], pri: 0.012 }); H.push({ ...q({ t: 'box', c: [0, 1.6635, -0.0885], s: [0.077, 0.033, 0.026], r: 0.02 }), col: BLK, ty: HARD, k: 0.002, pri: F.goggles === 'up' ? 0.002 : 0.014 }); H.push({ ...q({ t: 'ell', c: [0, 1.6635, -0.09], s: [0.069, 0.0255, 0.033] }), col: [0.02, 0.018, 0.012], ty: GLASS, k: 0.0015, pri: F.goggles === 'up' ? 0.002 : 0.016 }); }
   const hm = yield* sdfGen(H, [-0.135, 1.6, -0.16], [0.135, 1.84, 0.17], [0.0058, 0.0125, 0.0145][far], { types: true }), hs = hm.userData.sd; R.push(hm);
   { const a = hm.attributes.ma, p = hm.attributes.position, n = hm.attributes.normal; for (let i = 0; i < p.count; i++) if (n.getY(i) < -0.2 && p.getY(i) < 1.74) a.setX(i, a.getX(i) * 0.6); }
@@ -142,10 +144,10 @@ function* buildHead(team, id, far) {
   for (const s of [-1, 1]) { yield; add(BLK, HARD, at(rb(0.01, 0.02, 0.12, 0.004), s * 0.1185, 1.708, 0.02, 0, 0.05)); if (F.head) { const g = new THREE.SphereGeometry(1, far ? 8 : 16, far ? 6 : 12); g.scale(0.021, 0.037, 0.031); g.computeVertexNormals(); g.translate(s * 0.094, 1.653, 0.012); add(BLK, HARD, g, at(cyl(0.0235, 0.0235, 0.008, far ? 8 : 16), s * 0.113, 1.653, 0.012, 0, 0, PI / 2)); add([0.045, 0.043, 0.04], WEB, at(cyl(0.032, 0.032, 0.02, far ? 8 : 16), s * 0.081, 1.653, 0.012, 0, 0, PI / 2)); } }
   if (F.head && !far) { add(BLK, HARD, tube([[-0.1, 1.638, -0.01], [-0.093, 1.612, -0.05], [-0.066, 1.597, -0.088], [-0.036, 1.595, -0.104]], 0.0022, 14, 5)); const m = new THREE.SphereGeometry(0.0085, 10, 8); m.scale(1.3, 1, 1); m.translate(-0.03, 1.595, -0.1065); add(BLK, [0, 0.55, 0.45, 0], m); } yield; // busa mikrofon: tidak ikut gerak rahang
   // tali dagu
-  if (!far) { const st = [0.05, 0.047, 0.042], sd = h0.userData.sd, on = (p) => { const q = new V(...p), e = 0.002; for (let i = 0; i < 6; i++) { const d = sd(q.x, q.y, q.z) - 0.0022, n = new V(sd(q.x + e, q.y, q.z) - sd(q.x - e, q.y, q.z), sd(q.x, q.y + e, q.z) - sd(q.x, q.y - e, q.z), sd(q.x, q.y, q.z + e) - sd(q.x, q.y, q.z - e)).normalize(); q.addScaledVector(n, -d); } return [q.x, q.y, q.z]; };
-    const line = (a, b, n = 7) => tube(Array.from({ length: n }, (_, i) => on(a.map((q, j) => q + (b[j] - q) * i / (n - 1)))), 0.0034, 18, 5); for (const s of [-1, 1]) add(st, WEB, line([s * 0.074, 1.69, -0.035], [s * 0.052, 1.585, -0.03]), line([s * 0.052, 1.585, -0.03], [0, 1.552, -0.055]), line([s * 0.07, 1.63, 0.05], [s * 0.052, 1.585, -0.03])); }
+  if (!far) { const st = [0.05, 0.047, 0.042], sd = h0.userData.sd, on = (p) => { if (NEW) return onFace(id, p, 0.0016, J.head); const q = new V(...p), e = 0.002; for (let i = 0; i < 6; i++) { const d = sd(q.x, q.y, q.z) - 0.0022, n = new V(sd(q.x + e, q.y, q.z) - sd(q.x - e, q.y, q.z), sd(q.x, q.y + e, q.z) - sd(q.x, q.y - e, q.z), sd(q.x, q.y, q.z + e) - sd(q.x, q.y, q.z - e)).normalize(); q.addScaledVector(n, -d); } return [q.x, q.y, q.z]; };
+    const line = (a, b, n = 7) => tube(Array.from({ length: n }, (_, i) => on(a.map((q, j) => q + (b[j] - q) * i / (n - 1)))), 0.0034, 18, 5); for (const s of [-1, 1]) add(st, WEB, line([s * 0.074, NEW ? 1.722 : 1.69, NEW ? -0.022 : -0.035], [s * 0.052, 1.585, -0.03]), line([s * 0.052, 1.585, -0.03], [0, 1.552, -0.055]), line([s * 0.07, NEW ? 1.668 : 1.63, NEW ? 0.056 : 0.05], [s * 0.052, 1.585, -0.03])); }
   // kacamata tembak
-  if (F.glasses) { for (const s of [-1, 1]) { const g = new THREE.SphereGeometry(0.052, far ? 6 : 14, far ? 5 : 10, 0, PI * 2, 0, 0.46); g.scale(1.1, 1, 0.78); g.rotateX(-PI / 2); g.rotateY(s * -0.3); g.translate(s * 0.024, 1.6615, -0.0585); add([0.03, 0.022, 0.012], GLASS, g); add(BLK, HARD, tube([[s * 0.05, 1.671, -0.088], [s * 0.071, 1.671, -0.066], [s * 0.081, 1.668, -0.02]], 0.0026, 8, 5)); } add(BLK, HARD, tube([[-0.05, 1.6745, -0.089], [-0.024, 1.677, -0.1055], [0, 1.6735, -0.108], [0.024, 1.677, -0.1055], [0.05, 1.6745, -0.089]], 0.0024, 16, 5)); }
+  if (F.glasses) { for (const s of [-1, 1]) { const g = new THREE.SphereGeometry(0.052, far ? 8 : 22, far ? 5 : 10, 0, PI * 2, 0, NEW ? 0.55 : 0.46); g.scale(NEW ? 1.12 : 1.1, NEW ? 0.92 : 1, 0.78); g.rotateX(-PI / 2); g.rotateY(s * -0.3); g.translate(s * (NEW ? 0.0215 : 0.024), 1.6615, NEW ? -0.0605 : -0.0585); add([0.03, 0.022, 0.012], GLASS, g); add(BLK, HARD, tube([[s * 0.05, 1.671, -0.088], [s * 0.071, 1.671, -0.066], [s * 0.081, 1.668, -0.02]], 0.0026, 8, 5)); } add(BLK, HARD, tube([[-0.05, 1.6745, -0.089], [-0.024, 1.677, -0.1055], [0, 1.6735, -0.108], [0.024, 1.677, -0.1055], [0.05, 1.6745, -0.089]], 0.0024, 16, 5)); }
   for (const g of R) for (const k of ['skinIndex', 'skinWeight']) g.deleteAttribute(k);
   const g = mergeGeometries(R); g.translate(-J.head[0], -J.head[1], -J.head[2]); g.computeBoundingSphere(); return g;
 }
