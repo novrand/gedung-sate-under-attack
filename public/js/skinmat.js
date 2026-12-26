@@ -73,12 +73,22 @@ export function soldierMat() {
   return (body ||= SM());
 }
 // seragam dari Blender (dua sisi, supaya bagian dalam kain di ujung celana dan ketiak tidak tembus pandang): nm = normal hasil panggang, bk = keteduhan (merah) lengkung (hijau), dan anyaman webbing (biru), m = lebar atlas dalam meter. Anyaman kain ditambahkan di atasnya
+const BAKED = `
+  { vec4 bk = texture2D(uBk,vNormalMapUv); gAo = bk.r*vMa.x; float cv = clamp((bk.g-0.5)*2.0,-1.0,1.0), nr = 1.0-smoothstep(3.0,14.0,length(vViewPosition)); gDet += (texture2D(uWv,vMapUv*4.6).xy*2.0-1.0)*0.55*gNs*nr;
+    float wb = (bk.b-0.5)*2.0*vMt.z; diffuseColor.rgb = mix(mix(diffuseColor.rgb,diffuseColor.rgb*1.55+0.012,max(wb,0.0)),vec3(0.03),max(-wb,0.0)); if (!gl_FrontFacing) { diffuseColor.rgb *= 0.3; gAo *= 0.4; } gAo = mix(gAo,0.36+0.64*gAo,clamp(1.0-vMt.x-vMt.y-vMt.z-vMt.w,0.0,1.0)); diffuseColor.rgb *= 1.0+min(cv,0.0)*0.5+max(cv,0.0)*(0.22+0.5*vMt.y); }`;
 export function suitMat(nm, bk, m) {
   const t = (MP.t ||= maps(4.6)), map = t.map.clone(), rg = t.roughnessMap.clone(), wv = t.normalMap; map.repeat.set(m, m); rg.repeat.set(m * 4.6, m * 4.6);
-  const o = SM({ key: 'seragam1', ns: '', fdef: FD + ' uniform sampler2D uBk, uWv; float gAo = 1.0;', color: COLOR + `
-  { vec4 bk = texture2D(uBk,vNormalMapUv); gAo = bk.r*vMa.x; float cv = clamp((bk.g-0.5)*2.0,-1.0,1.0), nr = 1.0-smoothstep(3.0,14.0,length(vViewPosition)); gDet += (texture2D(uWv,vMapUv*4.6).xy*2.0-1.0)*0.55*gNs*nr;
-    float wb = (bk.b-0.5)*2.0*vMt.z; diffuseColor.rgb = mix(mix(diffuseColor.rgb,diffuseColor.rgb*1.55+0.012,max(wb,0.0)),vec3(0.03),max(-wb,0.0)); if (!gl_FrontFacing) { diffuseColor.rgb *= 0.3; gAo *= 0.4; } gAo = mix(gAo,0.36+0.64*gAo,clamp(1.0-vMt.x-vMt.y-vMt.z-vMt.w,0.0,1.0)); diffuseColor.rgb *= 1.0+min(cv,0.0)*0.5+max(cv,0.0)*(0.22+0.5*vMt.y); }`, rough: ROUGH.replaceAll('vMa.x', 'gAo'), lit: LIT.replaceAll('vMa.x', 'gAo') }), f = o.onBeforeCompile;
+  const o = SM({ key: 'seragam1', ns: '', fdef: FD + ' uniform sampler2D uBk, uWv; float gAo = 1.0;', color: COLOR + BAKED, rough: ROUGH.replaceAll('vMa.x', 'gAo'), lit: LIT.replaceAll('vMa.x', 'gAo') }), f = o.onBeforeCompile;
   o.map = map; o.normalMap = nm; o.roughnessMap = rg; o.normalScale.set(1, 1); o.side = THREE.DoubleSide; o.shadowSide = THREE.BackSide; o.onBeforeCompile = (s, r) => { f(s, r); s.uniforms.uBk = { value: bk }; s.uniforms.uWv = { value: wv }; }; return o;
+}
+// tangan sudut pandang sendiri dari Blender, dengan peta hasil panggang seperti seragam. Topeng biru pada kulit = kuku
+export function gloveMat(nm, bk, m) {
+  const o = handMat(), f = o.onBeforeCompile, wv = o.normalMap, map = o.map, rg = o.roughnessMap; map.repeat.set(m, m); rg.repeat.set(m * 4.6, m * 4.6); o.normalMap = nm; o.side = THREE.DoubleSide;
+  o.onBeforeCompile = (s) => {
+    f(s); s.uniforms.uBk = { value: bk }; s.uniforms.uWv = { value: wv }; s.fragmentShader = s.fragmentShader.replace(FD, FD + ' uniform sampler2D uBk, uWv; float gAo = 1.0;').replace(COLOR, COLOR + BAKED.replace('gAo = mix(gAo,', 'diffuseColor.rgb *= mix(vec3(1.0),vec3(1.22,1.24,1.3),bk.b*vMt.x); gAo = mix(gAo,')).replace(ROUGH, ROUGH.replaceAll('vMa.x', 'gAo') + ' roughnessFactor = mix(roughnessFactor,0.3,texture2D(uBk,vNormalMapUv).b*vMt.x);')
+      .replace('mapN.xy *= normalScale*gNs;', 'mapN.xy = mapN.xy*normalScale + gDet;').replaceAll('irradiance *= vMa.x', 'irradiance *= gAo');
+  };
+  o.customProgramCacheKey = () => 'tangan3'; return o;
 }
 // tangan sudut pandang sendiri: adegannya punya lampu sendiri, tanpa probe
 export function handMat() {

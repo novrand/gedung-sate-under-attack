@@ -1,17 +1,17 @@
 # Tahap 3: rompi, kantong, ransel, sabuk, sarung pistol, pelindung lutut, dan lars, menempel pada kain hasil simulasi.
-# GRUP=rompi|ransel|kaki|lengan|lars (boleh bersamaan). Hasil: $KERJA/g-<grup>.npz: tiap potongan punya jala rapat (h), jala ringan (l), kelas bahan, dan tulang
+# GRUP=rompi|ransel|kaki|lengan|helm|lars (boleh bersamaan). Hasil: $KERJA/g-<grup>.npz: tiap potongan punya jala rapat (h), jala ringan (l), kelas bahan, dan tulang
 import bpy, sys, os, json, time; sys.path.insert(0, os.path.dirname(__file__))
 from padat import *; from rangka import *
 GRUP = os.environ['GRUP']; OUT = {}; META = []; T0 = time.time()
-# kelas bahan, diwarnai di public/js/badan.js: 0 kain, 1 kain tua, 2 rompi, 3 webbing, 4 warna tim, 5 plastik hitam, 6 webbing hitam, 7 pelindung lutut, 8 kulit lars, 9 karet, 10 tali lars, 11 webbing tua, 12 pelipit lars
+# kelas bahan, diwarnai di public/js/badan.js: 0 kain, 1 kain tua, 2 rompi, 3 webbing, 4 warna tim, 5 plastik hitam, 6 webbing hitam, 7 pelindung lutut, 8 kulit lars, 9 karet, 10 tali lars, 11 webbing tua, 12 pelipit lars, 13-15 tangan (tangan.py), 16 kain helm, 17-18 bendera, 19 plastik pelindung telinga, 20 busa, 21 kaca
 def ringan(p, f, n):
     me = bpy.data.meshes.new('l'); me.from_pydata(p, [], f.tolist()); ob = bpy.data.objects.new('l', me); bpy.context.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
     m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, n / (2 * len(f))); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d'); me = ob.data; v = np.array([q.co for q in me.vertices]); g = np.array([list(q.vertices) for q in me.polygons]); bpy.data.objects.remove(ob); return v, g
 HANYA = os.environ.get('HANYA', '').split(',') if os.environ.get('HANYA') else None  # hanya potongan ini yang dibuat ulang; sisanya dari hasil sebelumnya
-def jadi(nama, K, d, kelas, tulang, n, buang=None):  # buang: medan; sisi yang tenggelam di dalamnya dibuang dari jala ringan
+def jadi(nama, K, d, kelas, tulang, n, buang=None):  # buang: medan; sisi yang tenggelam di dalamnya dibuang dari jala ringan, kecuali tali bahu dan pelat yang tepinya terlihat saat lengan terangkat
     if HANYA and nama.rstrip('LR0123456789') not in HANYA: return
     p, f = K.jala(d); assert len(f), nama; v, g = ringan(p, f, n)
-    if buang is not None: c = v[g].mean(1).astype(F4); g = g[buang(*c.T) > -.004]; u = np.unique(g); r = np.full(len(v), -1); r[u] = np.arange(len(u)); v, g = v[u], r[g]
+    if buang is not None and not nama.startswith(('tali_bahu', 'pelat')): c = v[g].mean(1).astype(F4); g = g[buang(*c.T) > -.004]; u = np.unique(g); r = np.full(len(v), -1); r[u] = np.arange(len(u)); v, g = v[u], r[g]
     OUT[nama + '_h'], OUT[nama + '_hf'], OUT[nama + '_l'], OUT[nama + '_lf'] = p.astype(F4), f.astype(np.int32), v.astype(F4), g.astype(np.int32); META.append([nama, kelas, tulang]); print(f'{nama:12s} rapat {len(f):7d}  ringan {len(g):5d}  {time.time() - T0:.1f} s')
 def cincin(nama, L, kelas, tulang='badan'):  # jala ringan untuk pita melingkar: L = daftar [medan, tinggi permukaan, pusat, sumbu, lebar setengah, jari-jari cari, jumlah ruas]
     P, F, s = [], [], 0
@@ -132,6 +132,68 @@ if GRUP == 'lengan':  # pita tim, saku berpenutup, manset
         K = kis(.105, .03, .0017); x, y, z = K.di(A, R); t = np.maximum(hl(K.x, K.y, K.z), np.sqrt(x * x + z * z) - .078); jadi('pita_tim' + n, K, np.maximum(abs(y - .105) - .0245, abs(t - .0062) - .0028 + .0005 * np.sin(y * 1500)) - .0006, 4, 'badan', 460); cincin('pita_tim' + n, [[hl, .0088, A + u * .105, u, .025, .078, 26]], 4)
         K = kis(.19, .06, .0016); x, y, z = K.di(A, R); t = hl(K.x, K.y, K.z); d = smax(rk2(z, y - .196, .043, .054, .01), t - .0085, .006) + lipit(x, y, z, .0018, 26, s); jadi('saku' + n, K, np.maximum(d, -x + .02), 0, 'badan', 640, lg); d = smax(rk2(z, y - .154, .046, .018, .006), t - .013, .004) + lipit(x, y, z, .001, 26, s + 4); jadi('saku_tutup' + n, K, np.maximum(d, -x + .02), 1, 'badan', 460, lambda x, y, z: lg(x, y, z) - .002)
         K = kis(.52, .035, .0014); x, y, z = K.di(A, R); t = hl(K.x, K.y, K.z); r = np.sqrt(x * x + z * z); t = np.maximum(t, r - .07); d = np.maximum(abs(y - .523) - .0205, abs(t - .0028) - .0028) - .0008 + lipit(x, y, z, .0008, 40, s); d += .0007 * np.exp(-((abs(y - .523) - .0155) / .0011) ** 2); d = smin(d, np.maximum(rk2(z + .012, y - .523, .02, .0125, .003), np.maximum(abs(t - .0068) - .0016, -x)), .001); jadi('manset' + n, K, d, 1, 'badan', 460); cincin('manset' + n, [[hl, .0058, A + u * .523, u, .021, .068, 26]], 1)
+if GRUP == 'helm':  # helm potongan tinggi: sarung kain, tepi karet, rel samping, dudukan teropong malam, kacamata pelindung (naik dan turun), pelindung telinga, lampu penanda
+    HC, HS = (0, 1.708, .014), (.119, .114, .138)
+    def E(x, y, z): X, Y, Z = x - HC[0], y - HC[1], z - HC[2]; return bola((X, Y, Z), HS) + .0022 * np.exp(-((X * X) / .0009)) * step(Y, .02, .1) - .003 * step(-Z, .06, .13) * step(.05 - Y, 0, .04)  # punggung tengah sedikit rata, dahi sedikit maju
+    tepi = lambda z: np.interp(z, [-.15, -.105, -.066, -.038, -.01, .035, .058, .082, .11, .16], [1.7115, 1.709, 1.705, 1.6955, 1.6905, 1.689, 1.679, 1.656, 1.647, 1.646]).astype(F4); hB = lambda x, y, z: E(x, y, z)
+    def di_helm(c, d, h=0): q = kena(E, c, d, .3, h); return q, normal(E, q)
+    lo, hi = (-.135, 1.62, -.142), (.135, 1.838, .168); K = Kisi(lo, hi, .0013); x, y, z = K.x, K.y, K.z; e = E(x, y, z); yt = y - tepi(z)
+    d = e - lipit(x, y, z, .0009, 26) - .0016 * (np.clip(np.abs(derau(x * 1.0, y * .35, z, 48, 4)), .25, 1) - .25) * step(.034 - yt, 0, .02)  # kain mengerut di dekat tepi
+    j1 = np.abs(np.abs(x) - .034 - .12 * (y - 1.8)); j2 = np.where(np.abs(x) > .034 + .12 * (y - 1.8), np.abs(z - .02 - .15 * (1.8 - y)), 1); jj = np.minimum(j1, j2); d = d - .0011 * np.exp(-(jj / .0021) ** 2) + .0011 * np.exp(-(jj / .0008) ** 2); jd = np.abs(jj - .0045); rn = np.where(j1 < j2, z, x); d += .0005 * np.exp(-(jd / .0007) ** 2) * step(np.cos(rn / .0046 * 2 * np.pi), -.35, .35)
+    d = np.maximum(smax(d, .0015 - yt, .003), -(e + .0068)); jadi('helm_kain', K, d, 13 + 3, 'head', 3400)
+    jadi('helm_tepi', K, smin(np.sqrt((e + .0032) ** 2 + (yt - .0006) ** 2) - .0046, np.maximum(np.abs(e + .003) - .0052, np.abs(yt - .003) - .0042), .002), 5, 'head', 1300)
+    K = Kisi(lo, hi, .0022); x, y, z = K.x, K.y, K.z; e = E(x, y, z); yt = y - tepi(z); al = np.cos(np.arctan2(x, z) * 9) * .5 + .5; d = smax(np.abs(e + .0115) - .0055 - .0012 * al, .004 - yt, .003); jadi('helm_busa', K, d, 5, 'head', 620)
+    # tambalan perekat: atas, samping, belakang; bendera di samping kanan
+    def tambalan(nama, asal, arah_, hx, hy, kelas, n, putar=(0, 1, 0), t=.0021, tisik=1, tebal=0):
+        q, m = di_helm(asal, arah_); R = arah(m, putar); K = Kisi(q - max(hx, hy) - .012, q + max(hx, hy) + .012, .001); x, y, z = K.di(q, R); e = E(K.x, K.y, K.z); b = rk2(x, y, hx, hy, .003); d = smax(np.abs(e - t * .5 - tebal) - t, b, .0009)
+        if tisik: d += .0006 * np.exp(-((b + .003) / .0007) ** 2)
+        jadi(nama, K, np.maximum(d, np.abs(z) - .03), kelas, 'head', n); return q, R
+    tambalan('helm_velkro_atas', (0, 1.9, -.012), (0, -1, 0), .024, .03, 11, 150, (0, 0, 1)); tambalan('helm_velkro_blk', (0, 1.735, .25), (0, 0, -1), .034, .016, 11, 170)
+    for s_, n in ((-1, 'L'), (1, 'R')): tambalan('helm_velkro' + n, (s_ * .25, 1.774, .03), (-s_, -.12, 0), .031, .0165, 11, 180)
+    q, m = di_helm((.25, 1.774, .03), (-1, -.12, 0)); R = arah(m); K = Kisi(q - .04, q + .04, .001); x, y, z = K.di(q, R); e = E(K.x, K.y, K.z); b = rk2(x, y, .0235, .0145, .0015); d = smax(np.abs(e - .0044) - .0012, b, .0007) - .0004 * np.exp(-((b + .0012) / .0008) ** 2) + .00025 * np.cos(x / .0016 * 2 * np.pi)
+    jadi('bendera_merah', K, np.maximum(d, .0001 - y), 17, 'head', 90); jadi('bendera_putih', K, np.maximum(d, y - .0001), 18, 'head', 90)
+    # karet pengikat keliling
+    pit = lambda y, z: y - tepi(z) - .0225; K = Kisi(lo, hi, .0014); x, y, z = K.x, K.y, K.z; e = E(x, y, z); th = np.arctan2(x, z) * .125; b = np.abs(pit(y, z)) - .0095; tk = np.exp(-(((th / .031) - np.round(th / .031)) * .031 / .0016) ** 2); d = smax(np.abs(e - .0022 + .0009 * tk) - .0011, b, .0008); d += .0004 * np.exp(-((b + .0022) / .0006) ** 2); jadi('helm_karet', K, d, 3, 'head', 760)
+    # rel samping dengan alur dan lubang
+    for s_, n in ((-1, 'L'), (1, 'R')):
+        q, m = di_helm((s_ * .25, 1.7115, .016), (-s_, 0, 0)); R = np.stack([(0, 0, 1.), (0, 1., 0), (s_, 0, 0)], 1); K = Kisi((s_ * .108 - .03, 1.678, -.062), (s_ * .108 + .03, 1.745, .096), .0009); x, y, z = K.di((0, 1.7115, .016), R); e = E(K.x, K.y, K.z); yy = y - .00012 / .004 * x * x * 6 + .001
+        b = rk2(x, yy, .066, .0125 - .0035 * step(np.abs(x), .035, .06), .005); d = smax(np.abs(e - .0042) - .0052, b, .0016); al = np.maximum(np.abs(yy) - .0036, np.abs(x) - .052); d = np.maximum(d, -np.maximum(al, .0055 - e)); gig = np.abs(((x / .0104) - np.round(x / .0104)) * .0104) - .0027; d = np.maximum(d, -np.maximum(np.maximum(gig, .0078 - e), np.abs(x) - .047)) + 0
+        for xs in (-.0575, .0575): r = np.sqrt((x - xs) ** 2 + (yy) ** 2); d = np.minimum(d, np.maximum(r - .0042, np.abs(e - .0098) - .0014)); d = np.maximum(d, -np.maximum(np.maximum(np.abs(x - xs) - .0028, np.abs(yy) - .0006), .0099 - e))
+        jadi('rel' + n, K, d, 5, 'head', 620)
+    # dudukan teropong malam
+    q, m = di_helm((0, 1.752, -.3), (0, -.0, 1)); R = arah(m); K = Kisi(q - .036, q + .036, .0008); x, y, z = K.di(q, R); e = E(K.x, K.y, K.z); b = np.minimum(rk2(x, y - .003, .0195, .0185, .005), rk2(x, y + .012, .0125, .0135, .004)); d = smax(np.abs(e - .0035) - .0045, b, .0014); d = np.maximum(d, -np.maximum(rk2(x, y + .001, .0095, .0115, .002), .0035 - e)); d = np.minimum(d, np.maximum(rk2(x, y - .0045, .0062, .0035, .001), np.abs(e - .0062) - .003)); d = np.maximum(d, -np.maximum(rk2(np.abs(x) - .0148, y - .0035, .0018, .0085, .0015), .005 - e))
+    for xs, ys in ((0, .0175), (-.0145, -.0125), (.0145, -.0125), (0, -.0205)): r = np.sqrt((x - xs) ** 2 + (y - ys) ** 2); d = np.minimum(d, np.maximum(r - .0034, np.abs(e - .0078) - .0016)); d = np.maximum(d, -np.maximum(r - .0015, .0084 - e))
+    jadi('nvg', K, d, 5, 'head', 620)
+    # lampu penanda di puncak belakang
+    q, m = di_helm((0, 1.9, .055), (0, -1, -.12)); R = arah(m, (0, 0, 1)); K = Kisi(q - .034, q + .034, .0009); P = K.di(q, R); x, y, z = P; d = smin(rk((x, y, z - .006), (.0125, .0215, .0065), .004), rk((x, y + .0, z - .001), (.0145, .0245, .003), .002), .001); d = np.maximum(d, -np.maximum(np.abs(np.abs(y) - .013) - .0006, .0095 - z)); jadi('lampu', K, d, 5, 'head', 260); jadi('lampu_tim', K, rk((x, y, z - .0122), (.0078, .0088, .0026), .0022), 4, 'head', 80)
+    # pelindung telinga dan mikrofon
+    for s_, n in ((-1, 'L'), (1, 'R')):
+        K = Kisi((min(s_ * .066, s_ * .148), 1.592, -.05), (max(s_ * .066, s_ * .148), 1.722, .07), .001); x, y, z = (K.x - s_ * .1) * s_, K.y - 1.651, K.z - .012; y = y - .12 * z; ov = rk2(y, z, .0355, .0285, .0225)
+        d = smax(np.abs(x - .0055) - .0115, ov + .0045 * step(x, .006, .017), .007); d = smin(d, smax(np.abs(x - .0185) - .0022, ov + .0105, .002), .0015); d += .0011 * np.exp(-((ov + .0068) / .0009) ** 2) * (x > .006); d = np.maximum(d, -np.maximum(np.abs(np.abs(y) - .0085) - .0005, np.maximum(.0194 - x, np.abs(z) - .0105)))
+        d = np.minimum(d, np.maximum(rk2(y - .0, z, .0058, .0082, .002), np.abs(x - .0215) - .0012)); d = np.minimum(d, np.maximum(np.sqrt((y + .021) ** 2 + (z - .0) ** 2) - .0042, np.abs(x - .0185) - .0035))
+        a = btg((x, y, z), (.014, .024, .0), (.0205, .06, .004), .0036); d = smin(d, np.maximum(a, np.abs(x - .017) - .0065), .003); d = np.minimum(d, np.maximum(np.sqrt((y - .026) ** 2 + z ** 2) - .0072, np.abs(x - .0165) - .0045)); jadi('telinga' + n, K, d, 19, 'head', 900)
+        d = smax(np.abs(x + .0125) - .0072, np.abs(ov + .0065) - .0085, .005) + .0005 * derau(K.x, K.y, K.z, 90, 3); jadi('telinga_bantal' + n, K, d, 20, 'head', 340)
+    L = [(-.106, 1.633, -.012), (-.1, 1.614, -.045), (-.077, 1.5985, -.083), (-.045, 1.5955, -.1035)]; K = Kisi((-.125, 1.58, -.122), (-.015, 1.65, .01), .0009); P = (K.x, K.y, K.z); d = np.minimum.reduce([btg(P, L[i], L[i + 1], .0023) for i in range(3)]); d = np.minimum(d, btg(P, (-.112, 1.634, -.008), (-.102, 1.634, -.008), .006)); jadi('mik', K, d, 19, 'head', 260); d = btg(P, (-.044, 1.5955, -.104), (-.03, 1.5955, -.1075), .0078, .0072) + .0006 * derau(*P, 260, 2); jadi('mik_busa', K, d, 20, 'head', 170)
+    # kacamata pelindung: turun menutup mata, atau naik di atas pinggir helm
+    for nm, c, rx, sx, lb in (('gt', np.array((0, 1.6625, -.114)), 0, 1, 5.4), ('gn', np.array((0, 1.7615, -.1372)), -.47, .97, 5.2)):
+        R = np.array([[1, 0, 0], [0, np.cos(rx), -np.sin(rx)], [0, np.sin(rx), np.cos(rx)]]); K = Kisi(c + (-.108, -.062, -.03), c + (.108, .068, .078), .0011); x, y, z = K.di(c, R); x = x / sx; lk = lambda x: lb * x * x * (1 - 9 * x * x); zz = z - lk(x); gar = lambda x, y: np.maximum(rk2(x, y - .0042 * np.exp(-(x / .017) ** 2) * step(-y, .0, .02), .0835, .0345 - .006 * step(np.abs(x), .055, .085), .021), -(np.sqrt(x * x * .55 + (y + .045) ** 2) - .0205)); b = gar(x, y)
+        d = smax(np.abs(zz - .004) - .0105, np.abs(b + .0055) - .0055, .003); d = smin(d, smax(np.abs(zz + .0052) - .0022, np.abs(b + .0065) - .0085, .0012), .001); ven = np.abs(((x / .0125) - np.round(x / .0125)) * .0125) - .0038; d = np.maximum(d, -np.maximum(np.maximum(ven, np.abs(zz - .005) - .0026), np.maximum(.0015 - b - .0032, np.maximum(.012 - np.abs(y), np.abs(x) - .058)))); kl = rk((np.abs(x) - .0885, y, zz - .002), (.0065, .0135, .0055), .002); d = smin(d, kl, .0015); d = np.maximum(d, -rk((np.abs(x) - .0895, y, zz - .002), (.0016, .0105, .02), .0008)); jadi(nm + '_bingkai', K, d, 5, 'head', 1500)
+        d = smax(np.abs(zz - .0195) - .0065, np.abs(b + .0062) - .0062, .003) + .0006 * derau(K.x, K.y, K.z, 80, 4); jadi(nm + '_busa', K, d, 20, 'head', 620)
+        d = np.maximum(np.abs(zz + .0035 - .0) - .0011, b + .0045); jadi(nm + '_kaca', K, d, 21, 'head', 420)
+        def lensa(nx, ny):  # lembar lensa yang rata mulus supaya pantulannya tidak pecah
+            Y = np.linspace(-.05, .05, 2001); ada = lambda x: gar(np.full(2001, x), Y) < -.0042; xm = max(x for x in np.linspace(.05, .0835, 300) if ada(x).any()) * .995; P = []
+            for x in np.sin(np.linspace(-1, 1, nx) * np.pi / 2) * xm: q = Y[ada(x)]; P += [c + R @ np.array((x * sx, y, lk(x) - .0046)) for y in np.linspace(q[0], q[-1], ny)]
+            i, j = np.meshgrid(np.arange(nx - 1), np.arange(ny - 1), indexing='ij'); a = (i * ny + j).ravel(); return np.array(P), np.stack([a, a + 1, a + ny + 1, a + ny], 1)
+        if nm + '_kaca_l' in OUT: p, q = lensa(97, 25); OUT[nm + '_kaca_h'], OUT[nm + '_kaca_hf'] = p.astype(F4), q.astype(np.int32); p, q = lensa(25, 7); OUT[nm + '_kaca_l'], OUT[nm + '_kaca_lf'] = p.astype(F4), np.concatenate([q[:, :3], q[:, [0, 2, 3]]]).astype(np.int32)
+        kj = c + R @ np.array((.0885 * sx, 0, .002 + lb * .0885 ** 2 * (1 - 9 * .0885 ** 2))); z1, yb = (.004, 1.712) if nm == 'gt' else (-.03, 1.697); mr = (yb - kj[1]) / (.15 - kj[2]); nn = np.array((0, 1, -mr)) / np.hypot(1, mr); ce = kj * (0, 1, 1)  # bidang tali: dari kait bingkai ke belakang helm
+        K = Kisi((-.14, 1.65, -.125), (.14, 1.83, .17), .0014); x, y, z = K.x, K.y, K.z; tg = (y - ce[1]) * nn[1] + (z - ce[2]) * nn[2]; e = E(x, y, z); th = np.arctan2(x, z) * .12; b = np.abs(tg) - .0105; d = smax(smax(np.abs(e - .0052) - .0012, b, .0008) - .0003 * np.cos(tg / .0038 * 2 * np.pi), z1 - z, .001)
+        p1 = kena(lambda a, b_, c_: E(a, b_, c_), (.25, kj[1] + mr * (z1 - kj[2]), z1), (-1, 0, 0), .25, .0052); u1 = p1 - kj; lu = np.linalg.norm(u1); u1 /= lu; nl = np.cross(nn, u1); nl /= np.linalg.norm(nl); q = (np.abs(x) - F4(kj[0]), y - F4(kj[1]), z - F4(kj[2])); tt = sum(q[i] * F4(u1[i]) for i in range(3)); nq = sum(q[i] * F4(nl[i]) for i in range(3)); d = np.minimum(d, smax(smax(np.abs(nq) - .0012, b, .0008) - .0003 * np.cos(tg / .0038 * 2 * np.pi), np.abs(tt - lu / 2) - lu / 2 - .0015, .0008))  # bagian yang terentang lurus ke bingkai
+        for t0 in (-.052, .052): d = np.minimum(d, np.maximum(np.maximum(np.abs(th - t0) - .0042, np.abs(tg) - .0145), np.maximum(np.abs(e - .007) - .0026, -z)))
+        jadi(nm + '_tali', K, d, 6, 'head', 560)
+    # kabel dari pelindung telinga ke belakang helm
+    K = Kisi((-.13, 1.62, -.0), (.13, 1.72, .17), .0013); x, y, z = K.x, K.y, K.z; e = E(x, y, z); d = np.sqrt((e - .0035) ** 2 + (y - tepi(z) - .0075) ** 2) - .0024; d = np.maximum(d, .064 - z); th = np.arctan2(x, z) * .13
+    for t0 in (-.075, -.03, .03, .075): d = np.minimum(d, np.maximum(np.abs(th - t0) - .003, np.sqrt((e - .003) ** 2 + (y - tepi(z) - .0075) ** 2) - .0046))
+    jadi('helm_kabel', K, d, 6, 'head', 360)
 if GRUP == 'lars':  # kaki kanan; yang kiri cerminannya
     RIM = np.array([[0, .102], [.024, .095], [.037, .068], [.036, .03], [.035, -.01], [.043, -.06], [.0465, -.1], [.038, -.143], [.016, -.171], [-.012, -.176], [-.033, -.155], [-.0425, -.115], [-.041, -.07], [-.032, -.02], [-.031, .03], [-.034, .068], [-.023, .095]]); m = len(RIM); V = []
     for i in range(m):

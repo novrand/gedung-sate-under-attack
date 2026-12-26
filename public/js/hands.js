@@ -3,6 +3,8 @@ import { SKIN, LEATHER, WEB } from './skinmat.js';
 export const GL = [0.085, 0.078, 0.062], PALM = [0.045, 0.042, 0.038], KN = [0.03, 0.03, 0.031], NAIL = [0.62, 0.42, 0.33];
 // pergelangan (titik sambung lengan) dan arah menuju siku
 export const WRIST = { R: [0.038, -0.049, 0.092], L: [-0.0365, -0.0655, 0.0925] }, ELBOW = { R: [0.143, -0.323, 0.935], L: [-0.241, -0.386, 0.89] };
+// tangan kiri pada pistol: putaran dan geseran dari titik genggam. lama = tangan buatan kode, baru = tangan dari Blender yang membungkus jari tangan kanan
+export const PISTOL = { lama: { q: [0.12667, 0.09569, 0.25631, 0.95347], o: [0, 0.006, 0.006] }, baru: { q: [-0.55626, -0.43655, 0.43655, -0.55626], o: [-0.0405, 0.005, -0.0155] } };
 export function handPrims(side, sk, x = {}) {
   const P = [], cap = (a, b, r, r2, col = GL, k = 0.006, ty = LEATHER, o = {}) => P.push({ t: 'cap', a, b, r, r2, col, k, ty, ...x, ...o }), ell = (c, s, col = GL, k = 0.01, ty = LEATHER, o = {}) => P.push({ t: 'ell', c, s, col, k, ty, ...x, ...o });
   // satu jari: tiga ruas; ruas terakhir kulit, dengan kuku

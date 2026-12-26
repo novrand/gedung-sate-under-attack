@@ -3,16 +3,15 @@ import * as THREE from 'three';
 import { makeGun, moveGun } from './guns.js';
 import { Ragdoll } from './ragdoll.js';
 import { reloadPose } from './reload.js';
-import { bodyGeo, headGeo, ready, sculpt, FACES, BN, BI, AD, UA, FA, J, HQ } from './body.js';
-import { WRIST } from './hands.js';
+import { bodyGeo, headGeo, ready, sculpt, FACES, BN, BI, AD, UA, FA, J, HI, headOwn } from './body.js';
+import { WRIST, PISTOL } from './hands.js';
 import { soldierMat, headMat, freeHead } from './skinmat.js';
 import { hasFace, makeFace, pose } from './wajah.js';
-import { hasBody, bodyMat } from './badan.js';
+import { hasBody, bodyMat, hasHelm } from './badan.js';
 import { Mimic } from './mimic.js';
 import { WEAPONS } from '/shared/weapons.js';
 const PI = Math.PI, V = THREE.Vector3, Qt = THREE.Quaternion;
 const PAR = { spine: 'hips', chest: 'spine', head: 'chest', armL: 'chest', foreL: 'armL', handL: 'foreL', armR: 'chest', foreR: 'armR', handR: 'foreR', thighL: 'hips', shinL: 'thighL', footL: 'shinL', thighR: 'hips', shinR: 'thighR', footR: 'shinR' };
-const HI = Object.fromEntries(Object.entries(HQ).map(([k, q]) => [k, q.clone().invert()]));
 // bentuk sedang disiapkan lebih dulu; bentuk paling rinci dan paling sederhana dicicil tiap bingkai
 export function soldierGeo(team) { bodyGeo(team, 1); for (let i = 0; i < FACES; i++) headGeo(team, i, 1); }
 export function soldierIdle(ms = 5) { const go = () => { if (!sculpt(ms)) requestAnimationFrame(go); }; go(); }
@@ -33,14 +32,14 @@ export class Soldier {
   constructor(scene, team, id) {
     this.face = id === undefined ? made++ % FACES : [...String(id)].reduce((a, q) => (a * 31 + q.charCodeAt(0)) >>> 0, 7) % FACES; this.far = Soldier.full ? 0 : 1;
     this.g = new THREE.Group(); this.team = team; const B = this.b = {}, list = []; for (const n of BN) { const o = (B[n] = new THREE.Bone()), p = PAR[n]; const j = J[n], pj = p ? J[p] : [0, 0, 0]; o.position.set(j[0] - pj[0], j[1] - pj[1], j[2] - pj[2]); if (p) B[p].add(o); list.push(o); }
-    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), cloth()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), headMat(this.face, (this.mim = new Mimic()))); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); this.skin(); scene.add(this.g);
+    this.mesh = new THREE.SkinnedMesh(bodyGeo(team, this.far), cloth()); this.mesh.add(B.hips); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.g.add(this.mesh); this.head = new THREE.Mesh(headGeo(team, this.face, this.far), ((this.mim = new Mimic()), headOwn() ? headMat(this.face, this.mim) : bodyMat())); this.head.castShadow = this.head.receiveShadow = true; this.head.frustumCulled = false; B.head.add(this.head); this.skin(); scene.add(this.g);
     this.gunH = new THREE.Group(); this.g.add(this.gunH); this.w = null; this.phase = Math.random(); this.cr = 0; this.dead = 0; this.air = 0; this.kick = 0; this.gp = new V(); this.gq = new Qt(); this.inv = new THREE.Matrix4(); this.mq = new Qt();
     this.vx = this.vz = 0; this.rl = this.ac = this.low = 0; this.rT = -1; this.pump = 0; this.th = 0; this.sl = 0; this.dr = 1; this.hot = 9; this.landed = false;
     this.sLean = new Spring(9, 0.62); this.sRoll = new Spring(9, 0.6); this.sDip = new Spring(15, 0.55); this.hP = new Spring(15, 0.42); this.hR = new Spring(15, 0.42); this.hY = new Spring(14, 0.45); this.hH = new Spring(20, 0.4); this.sGy = new Spring(13, 0.6); this.sGx = new Spring(13, 0.6);
     this.f = [-1, 1].map((s, i) => ({ s, n: FN[i], o: i * 0.5, x: 0, y: 0, z: 0, yaw: 0, sw: false, w: 1, w0: 0, a: [0, 0, 0, 0], t: [0, 0, 0, 0], ray: 0, pit: 0, up: 0 }));
   }
   setTeam(t) { if (t === this.team) return; this.team = t; this.dress(); }
-  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.mesh.material = cloth(); this.head.geometry = headGeo(this.team, this.face, this.far); this.head.material.userData.look(this.face); this.skin(); }
+  dress() { this.mesh.geometry = bodyGeo(this.team, this.far); this.mesh.material = cloth(); this.head.geometry = headGeo(this.team, this.face, this.far); this.head.material.userData.look?.(this.face); this.skin(); }
   // wajah dari Blender, untuk jarak dekat dan sedang
   skin() { const m = this.far < 2 && hasFace() ? makeFace(this.face, this.fc) : null, on = !!m; if (on && !this.fc) { this.fc = m; this.fc.castShadow = this.head.castShadow; this.b.head.add(this.fc); } if (this.fc) this.fc.visible = on; if (on) pose(this.fc, this.mim); }
   // berbicara selama s detik
@@ -123,7 +122,7 @@ export class Soldier {
     // tangan dipasang tepat di gagang dan pelindung laras, lengan menyusul ke pergelangannya
     const qr = q2.setFromEuler(e.set(I.knife ? 1.35 : 0.24, 0, 0)), or = I.c4 ? [0.085, -0.02, 0.02] : I.knife ? [-0.004, 0, 0.035] : [0, I.nade ? 0.004 : -0.018, 0.02]; if (R?.right) { const q = R.rack, h = R.right; or[0] = q * (h[0] + 0.012); or[1] = -0.018 + q * (h[1] + 0.012); or[2] = 0.02 + q * (h[2] + 0.028); qr.setFromEuler(e.set(0.24 - q * 0.2, q * 0.35, -q * 0.5)); } const bk = R ? R.bolt : pp; if (I.bolt && bk) { or[0] += 0.045 * bk; or[1] += 0.075 * bk; or[2] += 0.06 * bk; }
     this.arm('R', W3('R', or, qr, new V()), new V(0.75, -0.9 + this.th * 0.6, 0.35), qr.multiply(HI.R));
-    if (R || I.l) { const ql = q3.identity(), ol = R ? [...R.hand] : [...I.l]; if (I.pistol) { ql.setFromEuler(e.set(0.2, 0.25, 0.5)); ol[1] += 0.006; ol[2] += 0.006; } this.arm('L', W3('L', ol, ql, new V()), new V(-0.65, -1, 0.1), ql.multiply(HI.L)); } else this.arm('L', new V(-0.2 - sway * 0.04, eh - 0.42, -0.2 + sway * 0.14), new V(-0.65, -1, 0.1));
+    if (R || I.l) { const ql = q3.identity(), ol = R ? [...R.hand] : [...I.l]; if (I.pistol) { const g = PISTOL[hasHelm() ? 'baru' : 'lama']; ql.fromArray(g.q); for (let i = 0; i < 3; i++) ol[i] += g.o[i]; } this.arm('L', W3('L', ol, ql, new V()), new V(-0.65, -1, 0.1), ql.multiply(HI.L)); } else this.arm('L', new V(-0.2 - sway * 0.04, eh - 0.42, -0.2 + sway * 0.14), new V(-0.65, -1, 0.1));
   }
   // ── tubuh jatuh ──
   fall(p) {
@@ -155,6 +154,6 @@ export class Soldier {
   // q: arah tangan; tanpa q tangan mengikuti lengan
   arm(n, T, pole, q) { const s = n === 'L' ? -1 : 1, S = this.world('arm' + n, new V()), K = this.solve(S, T, pole, UA, FA), r = new V(s * AD[0], AD[1], 0), rp = new V(0, 0, 1); this.aim('arm' + n, r, rp, K.clone().sub(S), pole); this.aim('fore' + n, r, rp, T.clone().sub(K), pole); if (q) this.setQ('hand' + n, q); else this.b['hand' + n].quaternion.identity(); }
   muzzle(out) { const m = this.gun?.userData.m || [0, 0, -0.5]; this.g.updateMatrixWorld(true); return out.set(...m).applyMatrix4(this.gunH.matrixWorld); }
-  remove(scene) { scene.remove(this.g); if (this.mim) freeHead(this.head.material); this.mim = null; this.mesh.skeleton.dispose(); }
+  remove(scene) { scene.remove(this.g); if (this.mim && this.head.material.userData.bind) freeHead(this.head.material); this.mim = null; this.mesh.skeleton.dispose(); }
 }
 const Bz = new V(0, 0, 1);
