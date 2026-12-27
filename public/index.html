@@ -31,6 +31,7 @@
 <div id="buy"><header><h2>Belanja</h2><b id="buym"></b></header><div id="buyl"></div><p>Tekan angka atau klik. Tutup dengan <span data-kn="belanja"></span>.</p></div>
 <div id="board"><div id="boardb"></div></div>
 <div id="fls"></div>
+<div id="vote" role="status"><b id="vtt"></b><span id="vts"></span><i id="vtb"></i><div id="vtp"><button type="button" id="vty"><kbd data-kn="ya"></kbd> Setuju</button><button type="button" id="vtn"><kbd data-kn="tidak"></kbd> Tolak</button></div></div>
 <div id="putus" role="status"><b>Koneksi terputus, menyambung lagi…</b><span id="putust"></span><small>Tekan Esc untuk keluar ke menu.</small></div>
 
 <main id="menu">
@@ -54,7 +55,7 @@
   </aside>
 </main>
 
-<div id="pause"><div><h2>Jeda</h2><p>Ruang <b id="rcode"></b>. Pertandingan tetap berjalan.</p><button id="resume" class="go">Lanjutkan</button><button id="copy">Salin tautan undangan</button><button id="swap">Pindah tim</button><button id="full">Layar penuh</button><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label><label class="ck"><input type="checkbox" data-p="ruang">Suara 3D (paling terasa di headphone)</label></div><details><summary>Bidikan</summary><div class="set xset"></div></details><details><summary>Atur tombol</summary><div class="kset"></div></details><details id="pkeys"><summary>Petunjuk tombol</summary><dl class="keyl"></dl></details><button id="quit">Keluar ke menu</button></div></div>
+<div id="pause"><div><h2>Jeda</h2><p>Ruang <b id="rcode"></b>. Pertandingan tetap berjalan.</p><button id="resume" class="go">Lanjutkan</button><button id="copy">Salin tautan undangan</button><button id="swap">Pindah tim</button><button id="full">Layar penuh</button><details id="usir"><summary>Keluarkan pemain</summary><p>Pemain lain akan diminta memilih. Butuh lebih dari separuh suara.</p><div id="usirl"></div></details><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label><label class="ck"><input type="checkbox" data-p="ruang">Suara 3D (paling terasa di headphone)</label></div><details><summary>Bidikan</summary><div class="set xset"></div></details><details><summary>Atur tombol</summary><div class="kset"></div></details><details id="pkeys"><summary>Petunjuk tombol</summary><dl class="keyl"></dl></details><button id="quit">Keluar ke menu</button></div></div>
 <div id="load"><h1>Gedung Sate <span>Under Attack</span></h1><p id="lt">Memuat</p><div class="tusuk"><i id="lb"></i></div></div>
 <script type="module" src="/js/main.js"></script>
 </body>

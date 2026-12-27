@@ -48,6 +48,8 @@ wss.on('connection', (ws, req) => {
   const ip = PROXY ? String(req.headers[PROXY] || req.socket.remoteAddress).split(',')[0].trim() : '', use = PROXY ? perIp.get(ip) || { conn: 0 } : null;
   if (use) { if (use.conn >= IP_CONN) return refuse('Terlalu banyak koneksi dari jaringan ini'); use.conn++; perIp.set(ip, use); ws.on('close', () => { if (--use.conn <= 0) perIp.delete(ip); }); }
   const idle = setTimeout(() => { if (!p) ws.close(1008, 'tidak bergabung'); }, 15000); ws.on('close', () => clearTimeout(idle));
+  // alamat untuk larangan masuk setelah voting; alamat komputer sendiri (misalnya lewat tunnel) dipakai bersama, jadi diabaikan
+  const asal = ip || String(req.socket.remoteAddress || ''), alamat = /^(::1|(::ffff:)?127\.)/.test(asal) ? '' : asal;
   let p = null, room = null, bye = false, quota = 200, qt = Date.now(); ws.alive = true; ws.on('pong', () => (ws.alive = true));
   ws.on('error', () => {});
   ws.on('message', (raw) => {
@@ -57,20 +59,22 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'join' && !p) {
       const name = String(m.name || '').replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 16) || 'Prajurit' + Math.floor(Math.random() * 900 + 100), mode = ['dm', 'latih'].includes(m.mode) ? m.mode : 'bomb'; const map = mapId(m.map); let id = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
       const hi = (back) => { ws.send(JSON.stringify({ t: 'hi', id: p.id, room: room.id, map: room.mapId, mode: room.mode, team: p.team, level: room.level, bots: room.fill, priv: !!room.priv, key: p.key, hold: HOLD, back })); if (p.alive) ws.send(JSON.stringify({ t: 'spawn', x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw })); room.dirty = true; };
+      const cid = typeof m.cid === 'string' ? m.cid.slice(0, 40) : '';
       const q = m.key && rooms.get(id)?.byKey(m.key); // kembali ke tempat semula
       if (q) { p = q; room = rooms.get(id); const gone = !q.ws, old = room.attach(q, ws); if (old) { old.close(4001, 'dilanjutkan di koneksi lain'); setTimeout(() => old.terminate(), 2000); } hi(1); if (gone) room.info(`${p.name} tersambung lagi`, p.team); return; }
-      if (id) room = rooms.get(id); else if (!m.create) room = [...rooms.values()].filter((r) => !r.priv && r.mode === mode && r.mapId === map && r.humans < 10).sort((a, b) => b.humans - a.humans)[0];
+      if (id) room = rooms.get(id); else if (!m.create) room = [...rooms.values()].filter((r) => !r.priv && r.mode === mode && r.mapId === map && r.humans < 10 && !r.dilarang(cid, alamat)).sort((a, b) => b.humans - a.humans)[0];
+      const larang = room?.dilarang(cid, alamat); if (larang) { room = null; return ws.send(JSON.stringify({ t: 'err', x: `Kamu dikeluarkan dari ruang ini lewat voting. Bisa masuk lagi ${Math.ceil(larang / 60)} menit lagi`, full: 1 })); }
       // klien memuat satu peta; bila ruangnya di tempat lain, minta ia memuat peta itu dulu
       if (room && room.mapId !== map) { const x = room.mapId; room = null; return ws.send(JSON.stringify({ t: 'err', x: `Ruang ini ada di ${LIST[x].name}`, map: x, room: id })); }
       if (!room) { if (rooms.size >= MAX_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Server penuh, coba lagi nanti' })); if (use && [...rooms.values()].filter((r) => r.ip === ip).length >= IP_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Terlalu banyak ruang dari jaringan ini' })); id ||= code(); room = new Room(id, { mode, map, level: Number.isInteger(m.level) ? m.level : 1, bots: m.bots !== false }, drop); room.priv = !!m.priv || mode === 'latih'; room.ip = ip; rooms.set(id, room); }
       p = room.join(ws, name, m.team); if (!p) { ws.send(JSON.stringify({ t: 'err', x: 'Ruang penuh (10 pemain)', full: 1 })); room = null; return; }
-      hi(0); room.info(`${p.name} bergabung`, p.team); return;
+      p.cid = cid; p.ip = alamat; hi(0); room.info(`${p.name} bergabung`, p.team); return;
     }
     if (!p) return;
     try { switch (m.t) {
       case 'bye': bye = true; ws.close(1000); break;
       case 'c': room.cmds(p, m.c); break; case 'f': room.fire(p, m); break; case 'r': room.reload(p); break; case 'w': room.setWeapon(p, String(m.w)); break; case 'b': room.buy(p, String(m.i)); break; case 'm': room.chat(p, m.x, m.tt); break; case 'tm': room.changeTeam(p, m.team); break;
-      case 'drop': room.dropHeld(p); break; case 'pk': room.pick(p); break; case 'uji': room.mulaiUji(p); break; case 'rd': room.radio(p, m.i); break;
+      case 'drop': room.dropHeld(p); break; case 'pk': room.pick(p); break; case 'uji': room.mulaiUji(p); break; case 'vk': room.mulaiVote(p, m.id); break; case 'v': room.suara(p, !!m.y); break; case 'rd': room.radio(p, m.i); break;
       case 'p': p.ping = Math.max(0, Math.min(999, m.l | 0)); ws.send(JSON.stringify({ t: 'p', c: m.c })); break;
     } } catch (e) { console.error(`Pesan ${m.t}:`, e); }
   });

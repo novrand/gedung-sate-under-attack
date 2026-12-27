@@ -29,13 +29,13 @@ async function network() {
     for (const [u, c] of [['/', 200], ['/js/main.js', 200], ['/assets/probes-sate.bin', 200], ['/assets/probes-negara.bin', 200], ['/shared/map.js', 200], ['/shared/maps/negara.js', 200], ['/js/scenes/negara.js', 200], ['/vendor/three/build/three.module.js', 200], ['/../package.json', 404], ['/%2e%2e%2fserver/index.js', 403], ['/tidakada', 404]]) { const r = await fetch(`http://localhost:${PORT}${u}`); await r.arrayBuffer(); ok(r.status === c || (c === 403 && r.status === 404), 'HTTP ' + u, r.status); }
     const a = await new Client('Asep').join({ mode: 'dm', bots: false, create: true, team: 'blue' }), b = await new Client('Neng').join({ room: a.room, team: 'red' });
     ok(a.room === b.room && a.team === 'blue' && b.team === 'red', 'Dua pemain masuk ruang yang sama lewat kode', a.room); await wait(300);
-    ok(a.ro?.length === 2 && a.snap.p.length === 2, 'Keduanya saling terlihat di snapshot');
+    ok(a.ro?.length === 2 && a.snap.p.some((q) => q[0] === a.id), 'Keduanya ada di daftar pemain');
     const full = await Promise.all(Array.from({ length: 8 }, (_, i) => new Client('P' + i).join({ room: a.room }))); await wait(250);
     const cnt = (t) => a.ro.filter((p) => p[2] === t).length; ok(cnt('red') === 5 && cnt('blue') === 5, '10 pemain terbagi 5 lawan 5', cnt('blue') + '/' + cnt('red'));
     let penuh = ''; try { await new Client('X').join({ room: a.room }); } catch (e) { penuh = e.message; } ok(/penuh/i.test(penuh), 'Pemain ke-11 ditolak', penuh);
     const all = [a, b, ...full], x0 = all.map((c) => [c.st.x, c.st.z]); for (const c of all) { c.maxErr = 0; c.yr = Math.random() * 6; } const T = Date.now(); let k = 0; while (Date.now() - T < 6000) { const want = (Date.now() - T) / 16; while (k < want) { k++; for (const c of all) if (c.st && c.snap?.me.s) c.step(BTN.F | (k % 90 === 0 ? BTN.JUMP : 0) | (k % 300 > 240 ? BTN.DUCK : 0), (c.yr += 0.01)); } await wait(5); } await wait(200);
     ok(Math.max(...all.map((c) => c.maxErr)) < 0.02, 'Prediksi gerak klien sama dengan server (10 pemain, 6 dtk)', 'selisih maks ' + Math.max(...all.map((c) => c.maxErr)).toFixed(4) + ' m'); ok(all.every((c, i) => Math.hypot(c.st.x - x0[i][0], c.st.z - x0[i][1]) > 0.3), 'Semua pemain bergerak');
-    ok(a.snaps / 7 > 20, 'Laju snapshot', (a.bytes / a.snaps / 1024).toFixed(1) + ' KB per snapshot, sekitar ' + Math.round(a.bytes / a.snaps * 30 / 1024) + ' KB/dtk'); 
+    ok(a.snaps / 7 > 20, 'Laju snapshot', (a.snaps / 7).toFixed(1) + ' per detik, ' + (a.bytes / a.snaps / 1024).toFixed(1) + ' KB per snapshot, sekitar ' + Math.round(a.bytes / a.snaps * 30 / 1024) + ' KB/dtk'); 
     { const m0 = a.snap.me.am[0]; a.send({ t: 'f', n: 5, y: 0, p: 0, at: a.snap.T, b: 0 }); await wait(200); ok(a.snap.me.am[0] === m0 - 1, 'Tembakan lewat jaringan diterima server', m0 + ' → ' + a.snap.me.am[0]); }
     a.send({ t: 'm', x: 'halo <b>' }); await wait(120); ok(b.got('chat').some((m) => m.x === 'halo <b>'), 'Obrolan sampai ke pemain lain');
     a.ws.send('bukan json'); a.ws.send('[]'); a.send({ t: 'c', c: [[a.seq + 1, 1e9, 1, 'x', null]] }); a.send({ t: 'w', w: '__proto__' }); a.send({ t: 'b', i: 'constructor' }); a.send({ t: 'f', y: {}, p: [] }); a.send({ t: 'rd', i: '__proto__' }); a.send({ t: 'rd' }); a.send({ t: 'pk', d: {} }); await wait(200); ok(a.ws.readyState === 1 && (await fetch(`http://localhost:${PORT}/healthz`)).ok, 'Pesan rusak tidak menjatuhkan server');
@@ -46,8 +46,13 @@ async function network() {
     { // koneksi putus lalu kembali, lewat jaringan
       const bot = (await new Client('Q').join({ mode: 'bomb', create: true, priv: true })), id = bot.id, key = bot.hi.key, room = bot.room; await wait(200); ok(!JSON.stringify(bot.msgs.concat(bot.ro, bot.snap)).includes(key), 'Kunci kembali tidak ikut tersiar'); bot.ws.terminate(); await wait(300);
       const c = await new Client('Q').join({ room, key, mode: 'bomb' }); await wait(200); ok(c.id === id && c.hi.back === 1 && c.hi.priv && c.st, 'Pemain yang terputus kembali ke tempatnya'); c.step(BTN.F); await wait(200); ok(c.snap.me.a === 1, 'Gerakannya diterima lagi setelah kembali');
-      let kode = 0; c.ws.on('close', (k) => (kode = k)); const d = await new Client('Q').join({ room, key, mode: 'bomb' }); await wait(200); ok(d.id === id && kode === 4001 && d.snap.p.length === 10, 'Koneksi kedua menggantikan yang lama, tidak menambah pemain', kode);
+      let kode = 0; c.ws.on('close', (k) => (kode = k)); const d = await new Client('Q').join({ room, key, mode: 'bomb' }); await wait(200); ok(d.id === id && kode === 4001 && d.ro?.length === 10, 'Koneksi kedua menggantikan yang lama, tidak menambah pemain', kode);
       const e = await new Client('Q').join({ room, key: 'ngawur', mode: 'bomb' }); ok(e.id !== id && !e.hi.back, 'Kunci yang salah masuk sebagai pemain baru'); e.send({ t: 'bye' }); d.send({ t: 'bye' });
+    }
+    { // voting lewat jaringan
+      const x = await new Client('X').join({ mode: 'dm', create: true, priv: true, cid: 'x1' }), y1 = await new Client('Y').join({ room: x.room, cid: 'y1' }), z1 = await new Client('Z').join({ room: x.room, cid: 'z1' }); let kode = 0; z1.ws.on('close', (k) => (kode = k));
+      x.send({ t: 'vk', id: z1.id }); await wait(150); y1.send({ t: 'v', y: 1 }); await wait(300); ok(kode === 4003, 'Pemain dikeluarkan lewat voting', kode);
+      const coba = async (o) => { try { return (await new Client('Z').join({ room: x.room, ...o })).room; } catch (e) { return e.message; } }; ok(/voting/.test(await coba({ cid: 'z1', key: z1.hi.key })), 'Ia ditolak saat mencoba kembali, juga dengan kunci lamanya'); ok(await coba({ cid: 'lain' }) === x.room, 'Pemain lain tetap bisa masuk'); ok(!JSON.stringify([x.msgs, x.snap, x.ro]).includes('y1"'), 'Tanda browser pemain lain tidak ikut tersiar'); x.send({ t: 'bye' }); y1.send({ t: 'bye' });
     }
     for (const c of all) c.send({ t: 'bye' }); await wait(400); ok((await (await fetch(`http://localhost:${PORT}/api/rooms`)).json()).length === 0, 'Ruang kosong dihapus');
   } finally { srv.kill(); }
@@ -133,5 +138,44 @@ function tembusLatih() {
     r.changeTeam(p, 'red'); ok(p.team === 'blue', map + ': tidak bisa pindah ke tim sasaran');
   }
 }
-const part = process.argv[2]; if (part !== 'jaringan') tembusLatih(); if (part !== 'jaringan') await rules(); if (part !== 'aturan') await network(); // npm test -- aturan | jaringan
+// musuh di balik tembok tidak dikirim, dan voting mengeluarkan pemain
+function pandanganVote() {
+  const ruang = (mode, map, n) => { const r = new Room('P', { mode, map, bots: false }, () => {}); clearInterval(r.timer); const l = Array.from({ length: n }, (_, i) => { const ws = { readyState: 1, out: [], send(x) { this.out.push(JSON.parse(x)); }, close(c) { this.kode = c; } }, p = r.join(ws, 'P' + i, i % 2 ? 'red' : 'blue'); p.cid = 'c' + i; p.ip = '10.0.0.' + i; return p; }); return { r, l, go: (t) => { for (let i = 0; i < t * 60; i++) { r.last = performance.now() - 1000 / 60; r.loop(); } } }; };
+  const put = (p, x, y, z) => { p.s = newState(x, y, z); }, akhir = (p) => p.ws.out.filter((m) => m.t === 's').at(-1), ada = (p, q) => akhir(p).p.find((e) => e[0] === q.id), kej = (p, k) => p.ws.out.flatMap((m) => m.e || []).filter((e) => e.k === k);
+  { // Gedung Sate: dua orang di halaman depan (terbuka), lalu satu pindah ke dalam gedung
+    const { r, l: [a, b, c], go } = ruang('dm', 'sate', 3); go(0.2); put(a, -8, -1.5, 60); put(b, 8, -1.5, 60); put(c, 20, -1.5, 70); b.inv[1] = 'ss1'; go(0.2);
+    ok(ada(a, b) && ada(b, a), 'Musuh di tempat terbuka dikirim'); ok(ada(a, b)[8] === 0 && ada(a, c)[8] === 100, 'Nyawa musuh dirahasiakan, nyawa rekan tidak');
+    put(b, -30, 1.2, -4); go(0.4); ok(ada(a, b), 'Musuh yang baru hilang masih dikirim sebentar'); go(0.6);
+    ok(!ada(a, b) && ada(a, c), 'Musuh di dalam gedung tidak dikirim, rekan tetap'); ok(!JSON.stringify(akhir(a)).includes(b.s.x.toFixed(3)), 'Letaknya tidak bocor lewat bagian lain');
+    a.ws.out.length = 0; r.event({ k: 'rl', id: b.id }); r.event({ k: 'bl', id: b.id, x: 1, y: 1, z: 1, h: 0 }); go(0.1); ok(!kej(a, 'rl').length && !kej(a, 'bl').length, 'Suara jauh dan darah musuh tersembunyi tidak dikirim');
+    put(a, -30, 1.2, 9); put(b, -30, 6.4, 8.6); go(1); const tutup = !ada(a, b); a.ws.out.length = 0; b.budget = 9; for (let i = 0; i < 60; i++) { r.drive(b, BTN.F, 1 / 60); } go(0.05); const st = kej(a, 'st'); ok(tutup && st.length > 0 && st.every((e) => e.q.length === 3 && e.q[0] % 2 === 0 && e.q[2] % 2 === 0), 'Langkah musuh di lantai atas terdengar, letaknya kasar', st.length + ' langkah');
+    put(a, -8, -1.5, 60); put(b, 8, -1.5, 60); go(0.2); a.ws.out.length = 0; r.drive(b, BTN.F, 0.05); r.event({ k: 'st', id: b.id, m: 'grass' }); go(0.05); ok(!kej(a, 'st').length, 'Langkah musuh yang terlihat tidak dikirim dobel');
+    a.ws.out.length = 0; b.prot = a.prot = 0; r.damage(a, b, 10, 'body', 'ss1', { x: -8, y: 0, z: 60 }); const o = a.ws.out.find((m) => m.t === 'ouch'); ok(Math.abs(Math.hypot(o.x - a.s.x, o.z - a.s.z) - 20) < 0.2 && o.x > a.s.x, 'Korban tahu arah tembakan, bukan letak penembak');
+    put(b, -30, 1.2, -4); go(1); r.damage(b, a, 500, 'head', 'g2'); go(0.05); ok(ada(a, b) && !(ada(a, b)[6] & 1), 'Musuh yang gugur dikirim supaya jasadnya ada di tempatnya');
+  }
+  { // mode bom: uang dan pembawa bom lawan, bom di lantai
+    const { r, l: [a, b], go } = ruang('bomb', 'negara', 2); go(9); const ro = (p) => p.ws.out.filter((m) => m.ro).at(-1).ro; r.dirty = true; go(0.05); const bi = (p, q) => ro(p).find((e) => e[0] === q.id);
+    ok(b.inv[5] && bi(b, b)[11] === 1 && bi(a, b)[11] === 0 && bi(a, b)[7] === 0 && bi(a, a)[7] > 0, 'Uang dan pembawa bom lawan dirahasiakan'); ok(!kej(a, 'bomb').length, 'Kabar pengambilan bom hanya untuk tim merah');
+    r.dropHeld(b); if (r.bomb.st !== 'dropped') r.dropBomb(b); put(b, 60, 0, 60); go(0.05); ok(akhir(b).bm?.[0] === 1 && !akhir(a).bm, 'Bom yang jatuh jauh di balik tembok tidak dikirim ke tim biru');
+  }
+  for (const map of Object.keys(MAPS)) { // yang benar terlihat tidak boleh terlewat: bandingkan dengan garis pandang sesungguhnya, dengan jeda jaringan
+    const r = new Room('T', { mode: 'dm', map }, () => {}); clearInterval(r.timer); const w = new World(MAPS[map].boxes), log = [], snap = r.snapshot.bind(r); r.join({ readyState: 1, send() {} }, 'A', 'blue').ws = null;
+    r.snapshot = () => { snap(); const P = [...r.players.values()], S = new Set(); for (const v of P) { v.ping = 60; if (v.alive) for (const e of P) if (e.alive && e.team !== v.team && r.mata.boleh(v, e, r.time, [])) S.add(v.id + '/' + e.id); } log.push({ S, P: new Map(P.map((p) => [p.id, [p.s.x, p.s.y, p.s.z, eyeY(p.s), p.alive, p.team, 1 - 0.29 * p.s.crouch]])) }); };
+    for (let i = 0; i < 60 * 60; i++) { r.last = performance.now() - 1000 / 60; r.loop(); r.ev.length = 0; } let lihat = 0, lewat = 0, semua = 0, sembunyi = 0;
+    for (let i = 0; i + 5 < log.length; i++) for (const [vi, v0] of log[i].P) { const v = log[i + 5].P.get(vi); if (!v0[4] || !v?.[4] || Math.hypot(v[0] - v0[0], v[2] - v0[2]) > 3) continue; for (const [ei, e] of log[i].P) if (e[4] && e[5] !== v[5]) { const s = log[i].S.has(vi + '/' + ei); semua++; if (!s) sembunyi++; if ([1.68, 1.2, 0.4].some((h) => w.los(v[0], v[3], v[2], e[0], e[1] + h * e[6], e[2]))) { lihat++; if (!s) lewat++; } } }
+    ok(lihat > 500 && lewat / lihat < 0.01 && sembunyi / semua > 0.4, map + ': musuh yang terlihat selalu sampai, sisanya disembunyikan', `terlewat ${(lewat / lihat * 100).toFixed(2)}%, tersembunyi ${Math.round(sembunyi / semua * 100)}% waktu`);
+  }
+  { // voting
+    const { r, l, go } = ruang('dm', 'sate', 5), [a, b, c, d, e] = l, V = (p) => p.ws?.out.filter((m) => m.t === 'vote'), info = (p) => p.ws.out.filter((m) => m.t === 'info').at(-1)?.x || '';
+    r.mulaiVote(a, a.id); r.mulaiVote(a, 9999); ok(!r.vote, 'Tidak bisa mengusulkan diri sendiri atau pemain yang tidak ada'); r.mulaiVote(a, e.id); ok(r.vote?.p === e && V(b).at(-1).butuh === 3, 'Voting dimulai, butuh lebih dari separuh', '3 dari 4 pemilih');
+    r.suara(e, true); r.suara(a, true); r.suara(b, true); r.suara(b, true); ok(r.players.has(e.id) && r.vote.y.size === 2, 'Satu orang satu suara, yang diusulkan tidak ikut memilih'); r.mulaiVote(b, c.id); ok(/Masih ada/.test(info(b)), 'Hanya satu voting dalam satu waktu');
+    const w = e.ws; r.suara(c, true); ok(!r.players.has(e.id) && !r.vote && w.kode === 4003 && /dikeluarkan/.test(V(a).at(-1).x), 'Suara cukup: pemain dikeluarkan');
+    ok(r.dilarang('c4', '') > 500 && r.dilarang('', '10.0.0.4') && !r.dilarang('lain', '10.0.0.9') && !r.dilarang('', ''), 'Yang dikeluarkan tidak bisa langsung masuk lagi'); r.time += 601; ok(!r.dilarang('c4', '10.0.0.4'), 'Larangan berakhir setelah 10 menit');
+    r.mulaiVote(a, d.id); r.suara(b, false); r.suara(c, false); ok(r.players.has(d.id) && !r.vote, 'Ditolak: pemain tetap'); r.mulaiVote(a, d.id); ok(!r.vote && /ditolak/.test(info(a)), 'Usulan yang gagal harus menunggu satu menit');
+    r.mulaiVote(b, d.id); go(21); ok(!r.vote && r.players.has(d.id), 'Waktu habis tanpa cukup suara: pemain tetap'); r.mulaiVote(c, d.id); r.leave(d); ok(!r.vote, 'Voting batal bila yang diusulkan keluar'); r.leave(c); r.mulaiVote(a, b.id); r.time += 100; r.mulaiVote(a, b.id); ok(!r.vote && /minimal tiga/.test(info(a)), 'Berdua saja tidak bisa voting');
+    const s = ruang('dm', 'sate', 4); for (const p of s.l) p.ip = '10.0.0.1'; s.r.mulaiVote(s.l[0], s.l[3].id); s.r.suara(s.l[1], true); s.r.suara(s.l[2], true); ok(!s.r.players.has(s.l[3].id) && !s.r.dilarang('baru', '10.0.0.1') && s.r.dilarang('c3', '10.0.0.1'), 'Satu wifi: hanya browsernya yang dilarang, bukan semua orang');
+    const bot = new Room('B', { mode: 'dm' }, () => {}); clearInterval(bot.timer); const m = bot.join({ readyState: 1, send() {} }, 'A', 'blue'); bot.mulaiVote(m, bot.team('red')[0].id); ok(!bot.vote, 'Bot tidak bisa divoting');
+  }
+}
+const part = process.argv[2]; if (part !== 'jaringan') pandanganVote(); if (part !== 'jaringan') tembusLatih(); if (part !== 'jaringan') await rules(); if (part !== 'aturan') await network(); // npm test -- aturan | jaringan
 console.log(bad ? `\n${bad} uji gagal` : '\nSemua uji lulus'); process.exit(bad ? 1 : 0);

@@ -1,6 +1,6 @@
 // Alat pembuat denah: kotak tabrakan, dinding berbukaan, tangga, dan benda. Dipakai semua peta di folder ini.
 export function kit() {
-  const boxes = [];   // {a,b,m,clip,vis}
+  const boxes = [];   // {a,b,m,clip,vis,dinding}
   const walls = [];   // dinding dengan bukaan (visual: ExtrudeGeometry)
   const props = [];   // {t,x,y,z,r,...}
   const lamps = [];   // lampu interior {p,c,i}
@@ -17,7 +17,7 @@ export function kit() {
   function wall(ax, c, t, a0, a1, y0, y1, ops = [], o = {}) {
     if (a0 > a1) [a0, a1] = [a1, a0];
     const m = o.m || 'plaster', h = t / 2;
-    const put = (p0, p1, q0, q1, extra) => { if (p1 - p0 < 1e-3 || q1 - q0 < 1e-3) return; ax === 'x' ? inv(p0, q0, c - h, p1, q1, c + h, m, extra) : inv(c - h, q0, p0, c + h, q1, p1, m, extra); };
+    const put = (p0, p1, q0, q1, extra) => { if (p1 - p0 < 1e-3 || q1 - q0 < 1e-3) return; ax === 'x' ? inv(p0, q0, c - h, p1, q1, c + h, m, { dinding: 1, ...extra }) : inv(c - h, q0, p0, c + h, q1, p1, m, { dinding: 1, ...extra }); };
     const s = [...ops].sort((p, q) => p.c - q.c); let cur = a0;
     for (const q of s) {
       const l = q.c - q.w / 2, r = q.c + q.w / 2;
@@ -28,7 +28,7 @@ export function kit() {
         put(l, r, q.y1 - R * 0.06, y1);
         put(l, l + R * 0.3, sp + R * 0.45, q.y1); put(r - R * 0.3, r, sp + R * 0.45, q.y1);
       } else put(l, r, q.y1, y1);
-      if (q.f === 'solid') { const e = 0.08; ax === 'x' ? inv(l, q.y0, c - e, r, q.y1, c + e, 'wood') : inv(c - e, q.y0, l, c + e, q.y1, r, 'wood'); }
+      if (q.f === 'solid') { const e = 0.08; ax === 'x' ? inv(l, q.y0, c - e, r, q.y1, c + e, 'wood', { dinding: 1 }) : inv(c - e, q.y0, l, c + e, q.y1, r, 'wood', { dinding: 1 }); }
       if (q.f === 'clip') ax === 'x' ? clip(l, q.y0, c - h, r, q.y1, c + h) : clip(c - h, q.y0, l, c + h, q.y1, r);
     }
     put(cur, a1, y0, y1);

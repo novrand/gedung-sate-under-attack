@@ -44,6 +44,7 @@ Port 3456 sudah dipakai? Atur variabel `PORT` ke angka lain sebelum menyalakan s
 - **Satu Wi-Fi/LAN:** server mencetak alamat `Jaringan: http://192.168.x.x:3456` saat dijalankan. Teman membuka alamat itu. Izinkan Node.js bila Windows Firewall bertanya.
 - **Undangan:** buat ruang, tekan `Esc`, lalu "Salin tautan undangan". Bentuknya `http://alamat/?room=KODE&map=TEMPAT`. Kalau Anda membuka game lewat `localhost`, tautannya hanya berlaku di komputer Anda; buka lewat alamat Jaringan dulu.
 - **Ruang privat** tidak muncul di daftar ruang dan hanya bisa dimasuki dengan kode.
+- **Ada yang mengganggu?** Tekan `Esc`, buka "Keluarkan pemain", lalu pilih namanya. Pemain lain memilih dengan `J` (setuju) atau `K` (tolak) selama 20 detik. Butuh lebih dari separuh suara, minimal dua, jadi hanya bisa di ruang berisi tiga pemain atau lebih. Yang dikeluarkan tidak bisa masuk ruang itu lagi selama 10 menit; larangannya memakai tanda acak di browser dan alamat jaringan, jadi orang yang berniat masih bisa mengakalinya.
 - Slot kosong diisi bot (bisa dimatikan di Pengaturan sebelum membuat ruang). Bot keluar sendiri saat pemain masuk.
 
 ## Tempat
@@ -95,9 +96,10 @@ Peluru bisa menembus bahan tipis, dan melemah setiap kali menembus. Kill lewat d
 | Z, lalu 1–8 | Pesan radio ke tim; bot menuruti "Ikuti saya", "Butuh bantuan", "Tahan posisi", dan "Serbu" |
 | Tab | Papan skor |
 | Enter / T | Obrolan semua / tim |
-| Esc | Jeda, undangan, pindah tim |
+| Esc | Jeda, undangan, pindah tim, keluarkan pemain |
 | H | Buka atau tutup petunjuk tombol di layar |
 | U | Mulai atau hentikan uji 30 detik di latihan menembak |
+| J / K | Setuju / tolak saat ada voting |
 
 Semua tombol di atas selain Esc bisa diganti di **Atur tombol**, termasuk ke tombol samping mouse. Warna, ukuran, dan bentuk bidikan diatur di **Bidikan**. Keduanya ada di menu awal dan menu jeda.
 
@@ -134,6 +136,8 @@ cloudflared tunnel --url http://localhost:3456
 
 Server yang menentukan gerak, peluru, dan kerusakan. Klien hanya mengirim input, lalu memprediksi hasilnya supaya terasa langsung. Tembakan dihitung dengan kompensasi lag.
 
+Musuh yang tertutup tembok tidak dikirim ke pemain (`server/pandangan.js`), begitu juga nyawa, uang, dan pembawa bom lawan, sehingga cheat tembus pandang tidak punya data untuk ditampilkan. Langkah dan isi ulang musuh yang tidak terlihat tetap terdengar, tetapi letaknya dibulatkan sekitar 2 meter. Batasnya: musuh dikirim sesaat sebelum benar-benar terlihat supaya tidak muncul mendadak; musuh di balik mobil, pohon, karung pasir, atau asap tetap dikirim; letak penembak terlihat dari garis pelurunya. Cheat yang membidik otomatis tidak dicegah oleh cara ini. Peta baru tidak perlu diatur khusus.
+
 Mengubah senjata: `shared/weapons.js` (`pen` = daya tembus; kerasnya tiap bahan ada di `shared/tembus.js`). Letak sasaran latihan: `LATIHAN` di berkas tiap tempat. Mengubah tembok atau lampu: berkas tempatnya di `shared/maps/`, lalu jalankan `npm run bake` (atau satu tempat saja: `npm run bake -- negara`) supaya cahaya di dalam gedung ikut berubah. Arah dan warna matahari (`SUN`, `SUNC`) ada di berkas yang sama dan juga perlu `npm run bake`. Awan dan gunung: `public/js/sky.js`. Potret dan ikon senjata di HUD difoto dari model 3D saat memuat: `public/js/icons.js`. Lama ronde, uang, dan jumlah pemain ada di bagian atas `server/room.js`.
 
 Bentuk prajurit: `public/js/body.js` (badan, empat wajah, perlengkapan, tiga tingkat rincian menurut jarak), `public/js/hands.js` (letak genggaman, dan tangan cadangan bila berkas Blender tidak ada), `public/js/skinmat.js` (kulit, kain loreng, kaca), dan `public/js/mimic.js` (kedipan, lirikan, dan raut wajah). Lihat dari dekat di `/models.html`.
@@ -152,7 +156,7 @@ Menambah tempat baru: buat denahnya di `shared/maps/` dan tampilannya di `public
 
 ## Batasan
 
-- Posisi semua pemain dikirim ke semua klien, jadi cheat tembus tembok masih mungkin. Speedhack dan kerusakan palsu ditolak server.
+- Cheat tembus pandang sangat dibatasi (lihat bagian Struktur), speedhack dan kerusakan palsu ditolak server, tetapi bidikan otomatis belum terdeteksi. Gunakan voting untuk mengeluarkan pemain yang curang.
 - Belum ada akun, peringkat, atau penyimpanan skor.
 - Gedung dibuat dari referensi umum, bukan hasil pengukuran arsitek. Tata ruang dalam disesuaikan untuk permainan.
 

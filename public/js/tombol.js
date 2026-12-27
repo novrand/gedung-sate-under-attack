@@ -4,7 +4,7 @@ import { BTN } from '/shared/physics.js';
 export const AKSI = [
   ['Gerak', [['maju', 'Maju', 'KeyW', 'ArrowUp'], ['mundur', 'Mundur', 'KeyS', 'ArrowDown'], ['kiri', 'Kiri', 'KeyA', 'ArrowLeft'], ['kanan', 'Kanan', 'KeyD', 'ArrowRight'], ['lompat', 'Lompat', 'Space'], ['jongkok', 'Jongkok', 'KeyC', 'ControlLeft'], ['senyap', 'Jalan senyap', 'ShiftLeft']]],
   ['Senjata', [['tembak', 'Tembak', 'Mouse0'], ['teropong', 'Teropong (SPR-3)', 'Mouse2'], ['isi', 'Isi peluru', 'KeyR'], ['w1', 'Senapan', 'Digit1', 'Numpad1'], ['w2', 'Pistol', 'Digit2', 'Numpad2'], ['w3', 'Pisau', 'Digit3', 'Numpad3'], ['w4', 'Granat', 'Digit4', 'Numpad4'], ['w5', 'Bom', 'Digit5', 'Numpad5'], ['lalu', 'Senjata terakhir', 'KeyQ'], ['jatuh', 'Jatuhkan senjata', 'KeyG']]],
-  ['Lainnya', [['pakai', 'Ambil / pasang / jinakkan', 'KeyE'], ['belanja', 'Belanja', 'KeyB'], ['radio', 'Radio tim', 'KeyZ'], ['skor', 'Papan skor', 'Tab'], ['obrol', 'Obrolan semua', 'Enter', 'KeyY'], ['obrolt', 'Obrolan tim', 'KeyT'], ['bantu', 'Petunjuk tombol', 'KeyH'], ['uji', 'Uji 30 detik (latihan)', 'KeyU']]],
+  ['Lainnya', [['pakai', 'Ambil / pasang / jinakkan', 'KeyE'], ['belanja', 'Belanja', 'KeyB'], ['radio', 'Radio tim', 'KeyZ'], ['skor', 'Papan skor', 'Tab'], ['obrol', 'Obrolan semua', 'Enter', 'KeyY'], ['obrolt', 'Obrolan tim', 'KeyT'], ['bantu', 'Petunjuk tombol', 'KeyH'], ['uji', 'Uji 30 detik (latihan)', 'KeyU'], ['ya', 'Voting: setuju', 'KeyJ'], ['tidak', 'Voting: tolak', 'KeyK']]],
 ];
 export const GERAK = { maju: BTN.F, mundur: BTN.B, kiri: BTN.L, kanan: BTN.R, lompat: BTN.JUMP, jongkok: BTN.DUCK, senyap: BTN.WALK, pakai: BTN.USE };
 const semua = AKSI.flatMap((g) => g[1]), nama = new Map(semua.map((a) => [a[0], a[1]])), awal = Object.fromEntries(semua.map((a) => [a[0], a[2]]));
@@ -20,6 +20,8 @@ export const kodeSemua = () => [...peta.keys()].filter((c) => !c.startsWith('Mou
 function susun() { peta = new Map(); for (const [a, , , c] of semua) if (c) peta.set(c, a); for (const [a] of semua) peta.set(kode(a), a); }
 export function initTombol(simpanan, simpan) {
   ubah = {}; for (const [a, c] of Object.entries(simpanan || {})) if (a in awal && typeof c === 'string' && !LARANG.test(c)) ubah[a] = c;
+  // aksi baru yang tombol awalnya sudah dipakai pemain untuk hal lain: carikan tombol kosong
+  for (const [a, , c] of semua) if (!(a in ubah) && Object.entries(ubah).some(([b, k]) => b !== a && k === c)) { const pakai = new Set(semua.flatMap((q) => [kode(q[0]), q[3]])), k = [...'JKUILOPNMVXF'].map((q) => 'Key' + q).find((q) => !pakai.has(q)); if (k && ['uji', 'ya', 'tidak'].includes(a)) ubah[a] = k; }
   if (new Set(semua.map((a) => kode(a[0]))).size < semua.length) ubah = {}; // simpanan rusak: dua aksi berebut satu tombol
   susun(); kabar = () => { susun(); simpan(ubah); segar(); };
 }
