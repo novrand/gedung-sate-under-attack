@@ -13,7 +13,7 @@
 
 <div id="hud" aria-hidden="true">
   <div id="smk"></div><div id="hurt"></div><div id="dir"></div><div id="scope"></div>
-  <div id="xh"><i></i><i></i><i></i><i></i></div><div id="hitm"><i></i><i></i><i></i><i></i></div><div id="tgt"></div>
+  <div id="xh" class="xh"><i></i><i></i><i></i><i></i><b></b></div><div id="hitm"><i></i><i></i><i></i><i></i></div><div id="tgt"></div>
   <div id="marks"></div><canvas id="radar" width="368" height="368"></canvas><div id="zone"></div>
   <div id="top"><ul class="sq" id="sqb"></ul><span class="blue" id="sb">0</span><div><b id="time">0:00</b><small id="round"></small></div><span class="red" id="sr">0</span><ul class="sq" id="sqr"></ul></div><div id="phase"></div>
   <ul id="feed"></ul><div id="banner"><b id="bt"></b><span id="bs"></span></div>
@@ -24,12 +24,13 @@
   <div id="dead"><small>Dilumpuhkan oleh</small><b id="dn"></b><div class="dg"><img id="dimg" alt=""><span id="dw"></span></div><dl><dt>Sisa nyawanya</dt><dd id="dhp"></dd><dt>Kerusakan ke kamu</dt><dd id="din"></dd><dt>Kerusakan darimu</dt><dd id="dout"></dd></dl></div>
   <div id="radio"><h4>Radio tim</h4><ol id="radiol"></ol></div>
   <ul id="chat"></ul><div id="stat"></div>
-  <div id="keys"></div><div id="keyt"><kbd>H</kbd> Petunjuk tombol</div>
+  <div id="keys"><dl class="keyl"></dl></div><div id="keyt"><kbd data-kn="bantu"></kbd> Petunjuk tombol</div>
 </div>
 <form id="chatf" autocomplete="off"><input id="chati" maxlength="120" aria-label="Pesan"></form>
-<div id="buy"><header><h2>Belanja</h2><b id="buym"></b></header><div id="buyl"></div><p>Tekan angka atau klik. Tutup dengan B.</p></div>
+<div id="buy"><header><h2>Belanja</h2><b id="buym"></b></header><div id="buyl"></div><p>Tekan angka atau klik. Tutup dengan <span data-kn="belanja"></span>.</p></div>
 <div id="board"><div id="boardb"></div></div>
 <div id="fls"></div>
+<div id="putus" role="status"><b>Koneksi terputus, menyambung lagi…</b><span id="putust"></span><small>Tekan Esc untuk keluar ke menu.</small></div>
 
 <main id="menu">
   <header><h1>Gedung Sate <span>Under Attack</span></h1><div class="tusuk full" aria-hidden="true"><i></i></div><p id="kota">Lima lawan lima. Slot kosong diisi bot.</p></header>
@@ -44,13 +45,15 @@
   </section>
   <aside>
     <h2>Ruang aktif</h2><ul id="rooms"><li class="none">Memeriksa…</li></ul>
-    <details><summary>Kontrol</summary><dl id="keyl"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Bergerak</dd><dt><kbd>Spasi</kbd><kbd>C</kbd></dt><dd>Lompat / jongkok</dd><dt><kbd>Shift</kbd></dt><dd>Jalan senyap</dd><dt><kbd>Klik kiri</kbd></dt><dd>Tembak</dd><dt><kbd>Klik kanan</kbd></dt><dd>Teropong (SPR-3)</dd><dt><kbd>R</kbd></dt><dd>Isi peluru</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>Senapan, pistol, pisau, granat</dd><dt><kbd>Q</kbd></dt><dd>Senjata terakhir</dd><dt><kbd>B</kbd></dt><dd>Belanja</dd><dt><kbd>E</kbd></dt><dd>Ambil senjata; tahan: pasang / jinakkan bom</dd><dt><kbd>5</kbd><kbd>G</kbd></dt><dd>Pegang bom / jatuhkan yang dipegang</dd><dt><kbd>Z</kbd></dt><dd>Radio tim, lalu 1–8</dd><dt><kbd>Tab</kbd></dt><dd>Papan skor</dd><dt><kbd>Enter</kbd><kbd>T</kbd></dt><dd>Obrolan semua / tim</dd><dt><kbd>Esc</kbd></dt><dd>Jeda dan pengaturan</dd><dt><kbd>H</kbd></dt><dd>Buka / tutup petunjuk ini</dd></dl></details>
-    <details><summary>Pengaturan</summary><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label>Sudut pandang<output></output><input type="range" data-p="fov" min="60" max="95" step="1"></label><label>Kualitas grafis<select data-p="q"><option value="auto">Otomatis</option><option value="low">Rendah</option><option value="medium">Sedang</option><option value="high">Tinggi</option></select></label><small id="qnow"></small><label class="ck"><input type="checkbox" data-p="bots">Isi slot kosong dengan bot</label><label class="ck"><input type="checkbox" data-p="voice">Suara pengumuman</label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label></div></details>
+    <details><summary>Kontrol</summary><dl class="keyl"></dl></details>
+    <details><summary>Pengaturan</summary><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label>Sudut pandang<output></output><input type="range" data-p="fov" min="60" max="95" step="1"></label><label>Kualitas grafis<select data-p="q"><option value="auto">Otomatis</option><option value="low">Rendah</option><option value="medium">Sedang</option><option value="high">Tinggi</option></select></label><small id="qnow"></small><label class="ck"><input type="checkbox" data-p="bots">Isi slot kosong dengan bot</label><label class="ck"><input type="checkbox" data-p="voice">Suara pengumuman</label><label class="ck"><input type="checkbox" data-p="ruang">Suara 3D (paling terasa di headphone)</label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label></div></details>
+    <details><summary>Bidikan</summary><div class="set xset"></div></details>
+    <details><summary>Atur tombol</summary><div class="kset"></div></details>
     <p class="osm">Kedua peta memakai data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
   </aside>
 </main>
 
-<div id="pause"><div><h2>Jeda</h2><p>Ruang <b id="rcode"></b>. Pertandingan tetap berjalan.</p><button id="resume" class="go">Lanjutkan</button><button id="copy">Salin tautan undangan</button><button id="swap">Pindah tim</button><button id="full">Layar penuh</button><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label></div><details id="pkeys"><summary>Petunjuk tombol</summary></details><button id="quit">Keluar ke menu</button></div></div>
+<div id="pause"><div><h2>Jeda</h2><p>Ruang <b id="rcode"></b>. Pertandingan tetap berjalan.</p><button id="resume" class="go">Lanjutkan</button><button id="copy">Salin tautan undangan</button><button id="swap">Pindah tim</button><button id="full">Layar penuh</button><div class="set"><label>Sensitivitas<output></output><input type="range" data-p="sens" min="0.1" max="4" step="0.05"></label><label>Volume<output></output><input type="range" data-p="vol" min="0" max="1" step="0.05"></label><label class="ck"><input type="checkbox" data-p="stat">Tampilkan fps dan ping</label><label class="ck"><input type="checkbox" data-p="ruang">Suara 3D (paling terasa di headphone)</label></div><details><summary>Bidikan</summary><div class="set xset"></div></details><details><summary>Atur tombol</summary><div class="kset"></div></details><details id="pkeys"><summary>Petunjuk tombol</summary><dl class="keyl"></dl></details><button id="quit">Keluar ke menu</button></div></div>
 <div id="load"><h1>Gedung Sate <span>Under Attack</span></h1><p id="lt">Memuat</p><div class="tusuk"><i id="lb"></i></div></div>
 <script type="module" src="/js/main.js"></script>
 </body>

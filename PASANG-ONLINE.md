@@ -43,7 +43,7 @@ Bagikan alamat `https://….trycloudflare.com` yang muncul. Tekan Ctrl+C untuk m
 
 Ingin mencoba gratis dulu? Ganti `plan: 0.5c-512mb` menjadi `plan: free`. Server gratis tertidur setelah 15 menit tanpa pemain, perlu sekitar satu menit untuk bangun, dan CPU-nya hanya 0,1 inti, jadi permainan bisa tersendat.
 
-Setiap kali kode baru diunggah ke GitHub, Render memasangnya otomatis dan pertandingan yang sedang berjalan terputus. Unggah saat sepi.
+Setiap kali kode baru diunggah ke GitHub, Render memasangnya otomatis dan pertandingan yang sedang berjalan terputus. Pemain tersambung lagi sendiri ke kode ruang yang sama, tapi skornya mulai dari awal. Unggah saat sepi.
 
 ## Pilihan 2: VPS
 
@@ -90,6 +90,7 @@ Untuk membuka game dari situs utama, cukup pasang tautan atau tombol ke `https:/
 | `TRUST_PROXY` | kosong | `cf` untuk Render, `1` untuk Caddy; sudah diisi di `render.yaml` dan `compose.yaml`. Tanpa ini batas per alamat tidak berlaku |
 | `MAX_CONN_PER_IP` | 20 | Koneksi per alamat internet, supaya satu warnet tetap bisa main |
 | `MAX_ROOMS_PER_IP` | 3 | Ruang yang bisa dibuat dari satu alamat |
+| `REJOIN_SECONDS` | 60 | Lama tempat pemain yang terputus disimpan (detik) |
 
 - **Jangan menjalankan lebih dari satu instance.** Ruang disimpan di memori, jadi teman bisa masuk ke server yang berbeda.
 - **Kuota data:** sekitar 11 KB per detik per pemain, atau kira-kira 400 MB per jam untuk satu ruang berisi 10 orang. Periksa kuota paket Anda.

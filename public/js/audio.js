@@ -1,19 +1,36 @@
 // Seluruh suara disintesis dengan WebAudio — tanpa berkas audio.
-let C = null, master, dry, wet, noise, vol = 0.8; const L = { x: 0, y: 0, z: 0, yaw: 0 };
+let C = null, master, dry, wet, noise, vol = 0.8, ruang = true; const L = { x: 0, y: 0, z: 0, yaw: 0 };
 export let occluded = null; export const setOcclusion = (f) => (occluded = f);
 export function initAudio() {
   if (C) { C.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; C = new AC();
   const cmp = C.createDynamicsCompressor(); cmp.threshold.value = -14; cmp.ratio.value = 5; cmp.attack.value = 0.002; cmp.release.value = 0.16; master = C.createGain(); master.gain.value = vol; cmp.connect(master); master.connect(C.destination); dry = C.createGain(); dry.connect(cmp);
   noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const ir = C.createBuffer(2, C.sampleRate * 1.6, C.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < q.length; i++) { const t = i / q.length; lp += (Math.random() * 2 - 1 - lp) * (0.55 - 0.45 * t); q[i] = lp * Math.pow(1 - t, 3.2); } } const cv = C.createConvolver(); cv.buffer = ir; wet = C.createGain(); wet.gain.value = 0.5; wet.connect(cv); cv.connect(cmp); ambience();
+  const ir = C.createBuffer(2, C.sampleRate * 1.6, C.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < q.length; i++) { const t = i / q.length; lp += (Math.random() * 2 - 1 - lp) * (0.55 - 0.45 * t); q[i] = lp * Math.pow(1 - t, 3.2); } } const cv = C.createConvolver(); cv.buffer = ir; wet = C.createGain(); wet.gain.value = 0.5; wet.connect(cv); cv.connect(cmp); ambience(); posisi(L.x, L.y, L.z, L.yaw, 0);
+  const w = C.createPanner(); w.panningModel = 'HRTF'; w.connect(dry); // memancing browser memuat data HRTF sebelum tembakan pertama
 }
 export const setVolume = (v) => { vol = v; if (master) master.gain.value = v; };
-export const listener = (x, y, z, yaw) => { L.x = x; L.y = y; L.z = z; L.yaw = yaw; };
-// keluaran berposisi: pan, redaman jarak, dan teredam bila terhalang dinding
+export const listener = (x, y, z, yaw, pitch = 0) => { L.x = x; L.y = y; L.z = z; L.yaw = yaw; if (C) posisi(x, y, z, yaw, pitch); };
+// suara 3D: arah depan, belakang, dan atas ikut terdengar lewat headphone; bila dimatikan, hanya kiri dan kanan
+export const setRuang = (v) => (ruang = v);
+const isi = (o, k, v) => { o[k].value = v; };
+function posisi(x, y, z, yaw, pitch) {
+  const l = C.listener, s = Math.sin(yaw), c = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), f = [-s * cp, sp, -c * cp], u = [s * sp, cp, c * sp];
+  if (!l.positionX) { l.setPosition(x, y, z); l.setOrientation(...f, ...u); return; } // Firefox
+  isi(l, 'positionX', x); isi(l, 'positionY', y); isi(l, 'positionZ', z); isi(l, 'forwardX', f[0]); isi(l, 'forwardY', f[1]); isi(l, 'forwardZ', f[2]); isi(l, 'upX', u[0]); isi(l, 'upY', u[1]); isi(l, 'upZ', u[2]);
+}
+// [masuk, keluar]
+function arah(p, r, d) {
+  const st = C.createStereoPanner(), k = r * Math.min(1, d / 2.5); st.pan.value = ruang ? k * 0.45 : Math.max(-0.92, Math.min(0.92, k)); if (!ruang) return [st, st]; // sedikit geseran biasa tetap ditambahkan supaya kiri-kanan jelas juga di speaker
+  const n = C.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'linear'; n.rolloffFactor = 0; if (n.positionX) { isi(n, 'positionX', p.x); isi(n, 'positionY', p.y); isi(n, 'positionZ', p.z); } else n.setPosition(p.x, p.y, p.z); n.connect(st); return [n, st]; // redaman jarak dihitung sendiri di out()
+}
+// keluaran berposisi: arah, redaman jarak, dan teredam bila terhalang dinding
+const TARAF = [1, 0.5]; // penyama keras suara: [kiri-kanan, 3D]
 function out(p, ref = 6, send = 0.3) {
   const g = C.createGain(); if (!p) { g.connect(dry); if (send) { const s = C.createGain(); s.gain.value = send; g.connect(s); s.connect(wet); } return g; }
-  const dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z, d = Math.hypot(dx, dy, dz), r = (dx * Math.cos(L.yaw) - dz * Math.sin(L.yaw)) / (d || 1), oc = d > 2 && occluded?.(p) ? 1 : 0, lp = C.createBiquadFilter(), pn = C.createStereoPanner(), a = C.createGain();
-  lp.type = 'lowpass'; lp.frequency.value = Math.max(320, 17000 * Math.exp(-d / 38) * (oc ? 0.17 : 1)); pn.pan.value = Math.max(-0.92, Math.min(0.92, r * Math.min(1, d / 2.5))); a.gain.value = (ref / (ref + d)) * (oc ? 0.6 : 1); g.connect(lp); lp.connect(a); a.connect(pn); pn.connect(dry); const s = C.createGain(); s.gain.value = send * (0.6 + Math.min(1, d / 30)); pn.connect(s); s.connect(wet); return g;
+  const dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z, d = Math.hypot(dx, dy, dz), r = (dx * Math.cos(L.yaw) - dz * Math.sin(L.yaw)) / (d || 1), oc = d > 2 && occluded?.(p) ? 1 : 0, lp = C.createBiquadFilter(), [pi, pn] = arah(p, r, d), a = C.createGain();
+  // data HRTF bersifat umum, jadi bunyi dari belakang dibuat sedikit lebih redup supaya mudah dibedakan
+  const bk = ruang && d > 1 ? Math.max(0, (dx * Math.sin(L.yaw) + dz * Math.cos(L.yaw)) / d) : 0;
+  lp.type = 'lowpass'; lp.frequency.value = Math.max(320, 17000 * Math.exp(-d / 38) * (oc ? 0.17 : 1) * (1 - 0.55 * bk)); a.gain.value = (ref / (ref + d)) * (oc ? 0.6 : 1) * (1 - 0.12 * bk) * TARAF[+ruang]; g.connect(lp); lp.connect(a); a.connect(pi); pn.connect(dry); const s = C.createGain(); s.gain.value = send * (0.6 + Math.min(1, d / 30)); pn.connect(s); s.connect(wet); return g;
 }
 const now = () => C.currentTime;
 function nz(o, t, dur, vol, type, f0, f1 = f0, q = 0.8, att = 0.001) { const s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(o); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.02); }

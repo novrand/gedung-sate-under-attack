@@ -10,6 +10,8 @@ import { Room } from './room.js';
 import { LIST, mapId } from '../shared/maps/list.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = +process.env.PORT || 3456, MAX_ROOMS = +process.env.MAX_ROOMS || 20;
+// Pemain yang terputus: tempatnya disimpan selama ini (detik). Menutup atau memuat ulang tab memakai batas yang lebih pendek.
+const HOLD = +process.env.REJOIN_SECONDS || 60, HOLD_TAB = Math.min(30, HOLD);
 // Di balik proxy, batasi pemakaian per alamat pemain. TRUST_PROXY=1: X-Forwarded-For (Caddy menimpanya).
 // TRUST_PROXY=cf: CF-Connecting-IP (Render; di sana X-Forwarded-For bisa dipalsukan pemain).
 const PROXY = { 1: 'x-forwarded-for', cf: 'cf-connecting-ip' }[process.env.TRUST_PROXY], IP_CONN = +process.env.MAX_CONN_PER_IP || 20, IP_ROOMS = +process.env.MAX_ROOMS_PER_IP || 3, perIp = new Map();
@@ -46,28 +48,37 @@ wss.on('connection', (ws, req) => {
   const ip = PROXY ? String(req.headers[PROXY] || req.socket.remoteAddress).split(',')[0].trim() : '', use = PROXY ? perIp.get(ip) || { conn: 0 } : null;
   if (use) { if (use.conn >= IP_CONN) return refuse('Terlalu banyak koneksi dari jaringan ini'); use.conn++; perIp.set(ip, use); ws.on('close', () => { if (--use.conn <= 0) perIp.delete(ip); }); }
   const idle = setTimeout(() => { if (!p) ws.close(1008, 'tidak bergabung'); }, 15000); ws.on('close', () => clearTimeout(idle));
-  let p = null, room = null, quota = 200, qt = Date.now(); ws.alive = true; ws.on('pong', () => (ws.alive = true));
+  let p = null, room = null, bye = false, quota = 200, qt = Date.now(); ws.alive = true; ws.on('pong', () => (ws.alive = true));
   ws.on('error', () => {});
   ws.on('message', (raw) => {
-    const now = Date.now(); quota = Math.min(300, quota + (now - qt) * 0.2); qt = now; if (--quota < 0) return ws.close(1008, 'terlalu banyak pesan');
+    const now = Date.now(); quota = Math.min(300, quota + (now - qt) * 0.2); qt = now; if (--quota < 0) { bye = true; return ws.close(1008, 'terlalu banyak pesan'); }
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
+    if (p && p.ws !== ws) return; // sudah digantikan koneksi baru
     if (m.t === 'join' && !p) {
       const name = String(m.name || '').replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 16) || 'Prajurit' + Math.floor(Math.random() * 900 + 100), mode = m.mode === 'dm' ? 'dm' : 'bomb'; const map = mapId(m.map); let id = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      const hi = (back) => { ws.send(JSON.stringify({ t: 'hi', id: p.id, room: room.id, map: room.mapId, mode: room.mode, team: p.team, level: room.level, bots: room.fill, priv: !!room.priv, key: p.key, hold: HOLD, back })); if (p.alive) ws.send(JSON.stringify({ t: 'spawn', x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw })); room.dirty = true; };
+      const q = m.key && rooms.get(id)?.byKey(m.key); // kembali ke tempat semula
+      if (q) { p = q; room = rooms.get(id); const gone = !q.ws, old = room.attach(q, ws); if (old) { old.close(4001, 'dilanjutkan di koneksi lain'); setTimeout(() => old.terminate(), 2000); } hi(1); if (gone) room.info(`${p.name} tersambung lagi`, p.team); return; }
       if (id) room = rooms.get(id); else if (!m.create) room = [...rooms.values()].filter((r) => !r.priv && r.mode === mode && r.mapId === map && r.humans < 10).sort((a, b) => b.humans - a.humans)[0];
       // klien memuat satu peta; bila ruangnya di tempat lain, minta ia memuat peta itu dulu
       if (room && room.mapId !== map) { const x = room.mapId; room = null; return ws.send(JSON.stringify({ t: 'err', x: `Ruang ini ada di ${LIST[x].name}`, map: x, room: id })); }
       if (!room) { if (rooms.size >= MAX_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Server penuh, coba lagi nanti' })); if (use && [...rooms.values()].filter((r) => r.ip === ip).length >= IP_ROOMS) return ws.send(JSON.stringify({ t: 'err', x: 'Terlalu banyak ruang dari jaringan ini' })); id ||= code(); room = new Room(id, { mode, map, level: Number.isInteger(m.level) ? m.level : 1, bots: m.bots !== false }, drop); room.priv = !!m.priv; room.ip = ip; rooms.set(id, room); }
-      p = room.join(ws, name, m.team); if (!p) { ws.send(JSON.stringify({ t: 'err', x: 'Ruang penuh (10 pemain)' })); room = null; return; }
-      ws.send(JSON.stringify({ t: 'hi', id: p.id, room: room.id, map: room.mapId, mode: room.mode, team: p.team, level: room.level })); if (p.alive) ws.send(JSON.stringify({ t: 'spawn', x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw })); room.dirty = true; room.info(`${p.name} bergabung`, p.team); return;
+      p = room.join(ws, name, m.team); if (!p) { ws.send(JSON.stringify({ t: 'err', x: 'Ruang penuh (10 pemain)', full: 1 })); room = null; return; }
+      hi(0); room.info(`${p.name} bergabung`, p.team); return;
     }
     if (!p) return;
     try { switch (m.t) {
+      case 'bye': bye = true; ws.close(1000); break;
       case 'c': room.cmds(p, m.c); break; case 'f': room.fire(p, m); break; case 'r': room.reload(p); break; case 'w': room.setWeapon(p, String(m.w)); break; case 'b': room.buy(p, String(m.i)); break; case 'm': room.chat(p, m.x, m.tt); break; case 'tm': room.changeTeam(p, m.team); break;
       case 'drop': room.dropHeld(p); break; case 'pk': room.pick(p); break; case 'rd': room.radio(p, m.i); break;
       case 'p': p.ping = Math.max(0, Math.min(999, m.l | 0)); ws.send(JSON.stringify({ t: 'p', c: m.c })); break;
     } } catch (e) { console.error(`Pesan ${m.t}:`, e); }
   });
-  ws.on('close', () => { if (p && room) { const r = room; room = null; r.leave(p); if (rooms.has(r.id)) r.info(`${p.name} keluar`); p = null; } });
+  ws.on('close', (code) => {
+    if (!p || !room || p.ws !== ws) return; const r = room, q = p; room = p = null; if (!rooms.has(r.id)) return;
+    if (bye) { r.leave(q); if (rooms.has(r.id)) r.info(`${q.name} keluar`); return; }
+    r.detach(q, code === 1001 ? HOLD_TAB : HOLD); r.info(`${q.name} terputus, tempatnya disimpan sebentar`, q.team);
+  });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 15000);
 

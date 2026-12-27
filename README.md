@@ -85,6 +85,12 @@ Letak dan ukuran luar bangunan di peta Sumedang diambil dari © [OpenStreetMap c
 | Esc | Jeda, undangan, pindah tim |
 | H | Buka atau tutup petunjuk tombol di layar |
 
+Semua tombol di atas selain Esc bisa diganti di **Atur tombol**, termasuk ke tombol samping mouse. Warna, ukuran, dan bentuk bidikan diatur di **Bidikan**. Keduanya ada di menu awal dan menu jeda.
+
+Suara langkah dan tembakan punya arah depan, belakang, kiri, kanan, dan atas; paling terasa di headphone. Bila memakai speaker dan terasa aneh, matikan **Suara 3D** di pengaturan.
+
+Bila koneksi putus, permainan menyambung lagi sendiri. Server menyimpan tempat, tim, skor, uang, dan senjata selama 60 detik (30 detik bila tabnya ditutup atau dimuat ulang). Selama itu prajuritnya tetap berdiri di tempat dan bisa tertembak. Lamanya bisa diubah dengan variabel `REJOIN_SECONDS`.
+
 ## Memasang di internet
 
 Pilihan gratis dan berbayar, beserta langkahnya, ada di [PASANG-ONLINE.md](PASANG-ONLINE.md). Game ini butuh server yang terus menyala dan mendukung WebSocket, jadi GitHub Pages, hosting statis, dan kebanyakan hosting bersama (cPanel dan sejenisnya) tidak cukup.

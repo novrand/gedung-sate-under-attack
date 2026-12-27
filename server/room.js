@@ -1,4 +1,5 @@
 // Satu ruang permainan: simulasi otoritatif, aturan ronde, ekonomi, bom, granat.
+import { randomUUID } from 'node:crypto';
 import { World, move, newState, eyeY, hitPlayer, BTN, PH } from '../shared/physics.js';
 import { WEAPONS, WLIST, WINDEX, NADES, GEAR, shotDirs, inaccuracy, dirFrom } from '../shared/weapons.js';
 import { MAPS, mapId, siteAt } from '../shared/maps/index.js';
@@ -20,7 +21,7 @@ class Player {
     this.id = NEXT++; this.name = name; this.team = team; this.bot = bot; this.ws = null;
     this.s = newState(); this.yaw = 0; this.pitch = 0; this.btn = 0; this.ack = 0; this.budget = 0.3;
     this.k = this.d = this.a = this.mvp = 0; this.money = 800; this.alive = false; this.hp = 0;
-    this.ping = 0; this.hist = []; this.strip();
+    this.ping = 0; this.hist = []; this.key = ''; this.away = 0; this.strip(); // key: kunci rahasia untuk kembali; away: batas waktu menunggu pemain yang terputus
   }
   strip() { this.inv = { 1: null, 2: 'g2', 3: 'knife', 4: [], 5: false }; this.ammo = { g2: [15, 60] }; this.armor = 0; this.helmet = false; this.kit = false; this.w = 'g2'; this.reloadAt = 0; this.nextFire = 0; this.burst = 0; this.lastShot = 0; this.drawAt = 0; }
   has(w) { return w === 'knife' || this.inv[1] === w || this.inv[2] === w || this.inv[4].includes(w) || (w === 'c4' && this.inv[5]); }
@@ -60,7 +61,7 @@ export class Room {
     if (cnt(team) >= TEAM_SIZE) return null;
     // nama tidak boleh kembar: bot mengalah, manusia diberi nomor
     const taken = (n) => [...this.players.values()].find((q) => q.name === n); const twin = taken(name); if (twin?.bot) twin.name = BOT_NAMES.find((n) => n !== name && !taken(n)) || 'Bot' + twin.id; else if (twin) { let i = 2; while (taken(`${name} ${i}`)) i++; name = `${name} ${i}`; }
-    const p = new Player(name, team, null); p.ws = ws;
+    const p = new Player(name, team, null); p.ws = ws; p.key = randomUUID();
     const was = this.humans, first = !this.team(team).length; // tim ini tadinya kosong (ruang tanpa bot)
     this.players.set(p.id, p); this.balanceBots();
     if (was === 0 || (first && this.mode === 'bomb')) this.startMatch(); // manusia pertama atau lawan pertama → mulai dari awal
@@ -68,6 +69,12 @@ export class Room {
     p.money = Math.max(p.money, this.round > 1 ? 2400 : 800);
     this.dirty = true; return p;
   }
+  // koneksi putus: badannya tinggal di tempat dan tempatnya disimpan, bomnya boleh diambil rekan
+  detach(p, sec) { p.ws = null; p.btn = 0; p.act = null; p.away = this.time + sec; this.releaseBomb(p); this.dirty = true; }
+  attach(p, ws) { const old = p.ws; p.ws = ws; p.away = 0; p.ack = 0; p.btn = 0; p.budget = 0.3; this.dirty = true; return old; }
+  byKey(k) { return typeof k === 'string' && k ? [...this.players.values()].find((p) => p.key === k) : undefined; }
+  // true bila ruang jadi kosong
+  expire() { for (const p of [...this.players.values()]) if (p.away && this.time >= p.away) { this.leave(p); if (!this.humans) return true; this.info(`${p.name} tidak kembali`); } return false; }
   leave(p) {
     this.releaseBomb(p);
     this.players.delete(p.id); this.dirty = true;
@@ -104,7 +111,7 @@ export class Room {
     this.round++; this.nades = []; this.smokes = []; this.clearDrops(); this.first = false; this.phase = 'freeze'; this.until = this.time + T.freeze; this.firstPlant = null;
     const plan = Math.random() < 0.5 ? 'A' : 'B'; this.plan = plan; this.dmgRound = new Map();
     for (const p of this.players.values()) { if (!p.alive) p.strip(); p.inv[5] = false; this.spawn(p); }
-    const reds = this.team('red'); const c = reds[Math.floor(Math.random() * reds.length)];
+    const all = this.team('red'), here = all.filter((p) => !p.away), reds = here.length ? here : all; const c = reds[Math.floor(Math.random() * reds.length)];
     if (c) { c.inv[5] = true; this.bomb = { st: 'carried', by: c.id }; } else this.bomb = { st: 'none' };
     for (const p of this.players.values()) if (p.bot) p.bot.newRound(plan);
     this.event({ k: 'phase', p: 'freeze', r: this.round }); this.dirty = true;
@@ -163,19 +170,21 @@ export class Room {
   loop() {
     const now = performance.now(); let dt = (now - this.last) / 1000; this.last = now; if (dt > 0.25) dt = 0.25;
     this.time += dt; this.tick++;
+    if (this.tick % 30 === 0 && this.expire()) return;
     if (this.until && this.time >= this.until) this.advance();
     if (this.tick % 2 === 0) for (const p of this.players.values()) if (p.bot && p.alive) p.bot.think(this.botDt = Math.min(0.05, (this.time - (p.bot.lt || this.time - 0.033)))), p.bot.lt = this.time;
     for (const p of this.players.values()) {
       p.budget = Math.min(0.35, p.budget + dt * 1.03);
       if (p.alive) {
+        if (p.away && !(p.s.ground && !p.s.vx && !p.s.vz)) this.drive(p, 0, Math.min(0.05, dt)); // jangan menggantung di udara
         if (p.reloadAt && this.time >= p.reloadAt) { const w = WEAPONS[p.w], a = p.ammo[p.w]; if (a) { const n = Math.min(w.mag - a[0], a[1]); a[0] += n; a[1] -= n; } p.reloadAt = 0; }
         this.action(p, dt);
         if (p.s.y < -8) this.damage(p, null, 999, 'body', 'fall');
-      } else if (this.mode === 'dm' && this.phase === 'live') { if (!p.respawn) p.respawn = this.time + T.respawn; else if (this.time >= p.respawn) this.spawn(p); }
+      } else if (this.mode === 'dm' && this.phase === 'live' && !p.away) { if (!p.respawn) p.respawn = this.time + T.respawn; else if (this.time >= p.respawn) this.spawn(p); }
     }
     this.stepNades(dt);
     this.stepDrops();
-    if (this.bomb.st === 'dropped') for (const p of this.alive('red')) if (Math.hypot(p.s.x - this.bomb.x, p.s.z - this.bomb.z) < 1.1 && Math.abs(p.s.y - this.bomb.y) < 1.5) { p.inv[5] = true; this.bomb = { st: 'carried', by: p.id }; this.event({ k: 'bomb', a: 'pickup', id: p.id }); this.dirty = true; break; }
+    if (this.bomb.st === 'dropped') for (const p of this.alive('red')) if (!p.away && Math.hypot(p.s.x - this.bomb.x, p.s.z - this.bomb.z) < 1.1 && Math.abs(p.s.y - this.bomb.y) < 1.5) { p.inv[5] = true; this.bomb = { st: 'carried', by: p.id }; this.event({ k: 'bomb', a: 'pickup', id: p.id }); this.dirty = true; break; }
     if (this.tick % 2 === 0) this.snapshot();
   }
   snapshot() {
@@ -197,7 +206,7 @@ export class Room {
       this.send(p, head + ',"me":' + JSON.stringify(me) + '}');
     }
   }
-  roster() { return [...this.players.values()].map((p) => [p.id, p.name, p.team, p.bot ? 1 : 0, p.k, p.d, p.a, p.money, p.alive ? 1 : 0, p.ping, p.mvp, p.inv[5] ? 1 : 0]); }
+  roster() { return [...this.players.values()].map((p) => [p.id, p.name, p.team, p.bot ? 1 : 0, p.k, p.d, p.a, p.money, p.alive ? 1 : 0, p.ping, p.mvp, p.inv[5] ? 1 : 0, p.away ? 1 : 0]); }
 
   // ── input manusia ──
   cmds(p, list) {
@@ -334,7 +343,7 @@ export class Room {
   // ── bom ──
   releaseBomb(p) { // pembawa bom keluar: saat bersiap dioper ke rekan, selain itu jatuh di tempat
     if (this.bomb.st !== 'carried' || this.bomb.by !== p.id) return;
-    const q = this.phase === 'freeze' && this.team('red').find((o) => o !== p && o.alive); if (q) { p.inv[5] = false; q.inv[5] = true; this.bomb.by = q.id; this.dirty = true; } else this.dropBomb(p);
+    const q = this.phase === 'freeze' && this.team('red').find((o) => o !== p && o.alive && !o.away); if (q) { p.inv[5] = false; q.inv[5] = true; this.bomb.by = q.id; this.dirty = true; } else this.dropBomb(p);
   }
   dropBomb(p) { p.inv[5] = false; const h = this.world.ray(p.s.x, p.s.y + 0.5, p.s.z, 0, -1, 0, 30, false); this.bomb = { st: 'dropped', x: +p.s.x.toFixed(2), y: +(h ? p.s.y + 0.5 - h.t : p.s.y).toFixed(2), z: +p.s.z.toFixed(2) }; if (p.w === 'c4') p.w = p.best(); this.event({ k: 'bomb', a: 'drop' }); this.dirty = true; }
   action(p, dt) {
