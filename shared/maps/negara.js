@@ -7,7 +7,7 @@ export const O1 = 0.3, O2 = 3.9, O3 = 7.4; // lantai kantor
 export const KB = 1; // lantai panggung Bumi Kaler
 export const POND = [0, -46, 24, -35];
 
-const K = kit(), { box, inv, clip, wall, op, stairs, prop, solid, hedge } = K;
+const K = kit(), { box, inv, clip, wall, op, stairs, prop, solid, hedge, papan } = K;
 export const { boxes, walls, props, lamps } = K;
 const lamp = (x, y, z, i = 18) => lamps.push({ p: [x, y, z], c: [1, 0.86, 0.67], i });
 const win = (c, w, y0, y1, st = 'pane') => op(c, w, y0, y1, 'rect', 'clip', { st });
@@ -169,6 +169,7 @@ hedge(-46.4, 32.6, -41, 33.7); hedge(-54, 32.6, -48.6, 33.7); hedge(-56.6, 41.4,
 solid('angkot', -22, 0, 57, 0, { col: 0xc8a21c }); solid('angkot', 18, 0, 55.4, 0, { col: 0xc8a21c }); solid('angkot', 44, 0, 58, 0, { col: 0x2f7d3a }); solid('cart', 15.6, 0, 64.4, 0, { txt: ['TAHU SUMEDANG', 'BONGKENG'] }); solid('cart', -14.6, 0, 64.6, 1, { txt: ['TAHU SUMEDANG', 'BONGKENG'] });
 solid('jersey', -5.6, 0, 52.4); solid('jersey', 5.6, 0, 52.4); solid('sand', 0, 0, 47.4); solid('jersey', -37, 0, 56, 1); solid('jersey', -52, 0, 53, 0); solid('sand', -47.5, 0, 51.4); solid('mpv', -58, 0, 57, 0, { col: 0x8b1d1d });
 solid('sand', -6.8, 0, 30.2); solid('sand', 6.8, 0, 30.2); solid('mpv', 4.2, 0, 23.4, 0, { col: 0x16181b }); solid('crate', -12.6, 0, 23); solid('crateS', -12.4, 1.3, 23); solid('jersey', -20.6, 0, 30, 1); solid('jersey', -24.4, 0, 36); solid('sand', -26.6, 0, 43.4, 1);
+papan(-34, 62.2, -34, 64.6, 0); papan(26, 70, 26, 72.4, 0); // papan kayu di Alun-alun
 // parkiran barat
 solid('mpv', 20.4, 0, 14, 1, { col: 0xb9bcc0 }); solid('mpv', 20.6, 0, 6.4, 1, { col: 0x14161a }); solid('mpv', 28.4, 0, 28.6, 0, { col: 0xe3e2dc }); solid('maung', 22, 0, -10, 1); solid('jersey', 26.8, 0, 17, 1); solid('sand', 25.6, 0, 1.4, 1); solid('jersey', 24, 0, 40.4); solid('crate', 29.8, 0, -13.4); solid('crateS', 29.6, 1.3, -13.4); solid('sand', 24, 0, -22);
 // jalan samping barat
@@ -201,6 +202,11 @@ export const SITES = {
 export const SPAWNS = {
   red: [[-6, 66], [-3, 68], [0, 66], [3, 68], [6, 66], [-8, 70], [8, 70], [-2, 71], [2, 71], [0, 69]].map(([x, z]) => [x, 0, z, 0]),
   blue: [[-12, -55], [-9, -57], [-6, -55], [-3, -57], [0, -55], [-10, -59], [2, -57], [-8, -60], [-4, -60], [-6, -58]].map(([x, z]) => [x, 0, z, Math.PI]),
+};
+// tempat latihan, lihat sate.js
+export const LATIHAN = {
+  start: [-58, 0, 70.5, -Math.PI / 2],
+  T: [{ n: 'Sasaran 10 m', at: [-48, 0, 71.6] }, { n: 'Sasaran 20 m', at: [-38, 0, 70] }, { n: 'Sasaran jalan', at: [-29, 0, 68], to: [-29, 73.4] }, { n: 'Sasaran lari', at: [-16, 0, 66.5], to: [-16, 73.6], lari: 1 }, { n: 'Sasaran 55 m', at: [-3, 0, 72] }, { n: 'Di balik papan', at: [-33.3, 0, 63.4], tembus: 1 }, { n: 'Sasaran jongkok', at: [-24, 0, 71.2], duck: 1 }],
 };
 export const DM_SPAWNS = [[0, 0, 67], [-36, 0, 60], [36, 0, 60], [57, 0, 36], [57, 0, -14], [40, 0, -42], [-6, 0, -56], [-40, 0, -56], [-62, 0, 30], [-46, 0, 40], [-48, 0, 5], [-33, 0, -2], [-57, KB, -15], [-47.6, F, 19], [0, F, -5], [-12, F, 14], [12, F, -20], [-24.8, O1, -20], [39, O1, 16], [39, O2, 4], [33.4, O2, 20], [24, 0, 24], [22, -0.76, -40], [-18, 0, 8]];
 export const HOLDS = {

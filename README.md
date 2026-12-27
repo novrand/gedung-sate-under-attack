@@ -65,6 +65,19 @@ Letak dan ukuran luar bangunan di peta Sumedang diambil dari © [OpenStreetMap c
 |---|---|
 | Jinak Bom | Merah memasang bom di situs A atau B, Biru bertahan dan menjinakkan. Tim pertama yang meraih 8 ronde menang, tukar sisi setelah 7 ronde. |
 | Deathmatch | Hidup lagi setelah 3 detik, semua senjata gratis. Tim pertama yang meraih 60 poin menang, atau skor tertinggi setelah 10 menit. |
+| Latihan menembak | Tombolnya di bawah "Main sekarang". Tujuh sasaran diam, jongkok, dan bergerak yang tidak membalas; semua senjata gratis dan peluru tidak habis. Di layar tampil akurasi, kerusakan, dan jarak tiap tembakan. Tekan `U` untuk uji 30 detik; rekornya disimpan di browser. Ruangnya privat, teman bisa ikut lewat tautan undangan. |
+
+### Menembus dinding
+
+Peluru bisa menembus bahan tipis, dan melemah setiap kali menembus. Kill lewat dinding ditandai ▥ di daftar kill.
+
+| Bahan | Pistol, PM3, SG-1 | SS1, SS2 | SPR-3 |
+|---|---|---|---|
+| Papan dan jendela kayu | Tembus, melemah | Tembus | Tembus |
+| Tanaman pagar | Tembus, melemah | Tembus | Tembus |
+| Peti kayu besar, batang pohon | Tertahan | Tertahan | Tembus, jauh lebih lemah |
+| Tembok tipis di dalam gedung (20–40 cm) | Tertahan | Hanya yang 20 cm, jauh lebih lemah | Tembus, melemah |
+| Tembok luar, batu tebal, karung pasir, kendaraan | Tertahan | Tertahan | Tertahan |
 
 ## Kontrol
 
@@ -84,6 +97,7 @@ Letak dan ukuran luar bangunan di peta Sumedang diambil dari © [OpenStreetMap c
 | Enter / T | Obrolan semua / tim |
 | Esc | Jeda, undangan, pindah tim |
 | H | Buka atau tutup petunjuk tombol di layar |
+| U | Mulai atau hentikan uji 30 detik di latihan menembak |
 
 Semua tombol di atas selain Esc bisa diganti di **Atur tombol**, termasuk ke tombol samping mouse. Warna, ukuran, dan bentuk bidikan diatur di **Bidikan**. Keduanya ada di menu awal dan menu jeda.
 
@@ -120,7 +134,7 @@ cloudflared tunnel --url http://localhost:3456
 
 Server yang menentukan gerak, peluru, dan kerusakan. Klien hanya mengirim input, lalu memprediksi hasilnya supaya terasa langsung. Tembakan dihitung dengan kompensasi lag.
 
-Mengubah senjata: `shared/weapons.js`. Mengubah tembok atau lampu: berkas tempatnya di `shared/maps/`, lalu jalankan `npm run bake` (atau satu tempat saja: `npm run bake -- negara`) supaya cahaya di dalam gedung ikut berubah. Arah dan warna matahari (`SUN`, `SUNC`) ada di berkas yang sama dan juga perlu `npm run bake`. Awan dan gunung: `public/js/sky.js`. Potret dan ikon senjata di HUD difoto dari model 3D saat memuat: `public/js/icons.js`. Lama ronde, uang, dan jumlah pemain ada di bagian atas `server/room.js`.
+Mengubah senjata: `shared/weapons.js` (`pen` = daya tembus; kerasnya tiap bahan ada di `shared/tembus.js`). Letak sasaran latihan: `LATIHAN` di berkas tiap tempat. Mengubah tembok atau lampu: berkas tempatnya di `shared/maps/`, lalu jalankan `npm run bake` (atau satu tempat saja: `npm run bake -- negara`) supaya cahaya di dalam gedung ikut berubah. Arah dan warna matahari (`SUN`, `SUNC`) ada di berkas yang sama dan juga perlu `npm run bake`. Awan dan gunung: `public/js/sky.js`. Potret dan ikon senjata di HUD difoto dari model 3D saat memuat: `public/js/icons.js`. Lama ronde, uang, dan jumlah pemain ada di bagian atas `server/room.js`.
 
 Bentuk prajurit: `public/js/body.js` (badan, empat wajah, perlengkapan, tiga tingkat rincian menurut jarak), `public/js/hands.js` (letak genggaman, dan tangan cadangan bila berkas Blender tidak ada), `public/js/skinmat.js` (kulit, kain loreng, kaca), dan `public/js/mimic.js` (kedipan, lirikan, dan raut wajah). Lihat dari dekat di `/models.html`.
 

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { World, move, newState, BTN, eyeY } from '../shared/physics.js';
-import { WEAPONS, recoil } from '../shared/weapons.js';
+import { WEAPONS, WLIST, recoil } from '../shared/weapons.js';
+import { lintasan } from '../shared/tembus.js';
 import { MAPS } from '../shared/maps/index.js';
 import { Room } from '../server/room.js';
 import { Nav } from '../server/nav.js';
@@ -105,5 +106,32 @@ async function rules() {
     let tutup = 0; const r = new Room('E', { mode: 'dm', bots: false }, () => tutup++), ce = console.error; clearInterval(r.timer); r.loop = () => { throw new Error('uji'); }; console.error = () => {}; let lolos = true; try { for (let i = 0; i < 60; i++) r.step(); } catch { lolos = false; } console.error = ce; r.close(); ok(lolos && tutup === 1, 'Error di satu ruang hanya menutup ruang itu');
   }
 }
-const part = process.argv[2]; if (part !== 'jaringan') await rules(); if (part !== 'aturan') await network(); // npm test -- aturan | jaringan
+// peluru menembus bahan tipis, dan tempat latihan menembak
+function tembusLatih() {
+  const W = (m, t, x = 5) => new World([{ a: [x, 0, -5], b: [x + t, 4, 5], m }]), L = (w, id) => lintasan(w, WEAPONS[id], [0, 1.6, 0], [1, 0, 0], 40), ke = (w, id) => { const S = L(w, id); return S.length > 1 ? S[1].k : 0; };
+  const papan = W('wood', 0.06), dinding = W('plaster', 0.6), peti = W('wood', 1.2);
+  ok(['g2', 'pm3', 'ss2', 'spr3'].every((i) => ke(papan, i) > 0.4), 'Papan 6 cm ditembus pistol sampai SPR-3', ['g2', 'pm3', 'ss2', 'spr3'].map((i) => ke(papan, i).toFixed(2)).join(' '));
+  ok(WLIST.every((i) => L(dinding, i).length === 1), 'Tembok tebal menahan semua senjata');
+  ok(L(peti, 'ss2').length === 1 && L(peti, 'g2').length === 1 && L(W('stone', 0.3), 'ss2').length === 1, 'Peti besar dan batu menahan senapan');
+  ok(ke(W('wood', 0.4), 'ss2') > 0 && !ke(W('wood', 0.4), 'g2') && ke(W('wood', 0.4), 'ss2') < ke(papan, 'ss2'), 'Makin tebal makin lemah, pistol berhenti lebih dulu');
+  { const S = L(papan, 'ss2'); ok(Math.abs(S[0].b - 5) < 1e-6 && Math.abs(S[1].a - 5.06) < 1e-3 && S[1].out.nx === 1 && S[0].hit.nx === -1, 'Lubang masuk dan keluar di permukaan yang benar'); }
+  ok(['knife', 'he'].every((i) => L(papan, i).length === 1), 'Pisau dan granat tidak menembus');
+  for (const map of Object.keys(MAPS)) {
+    const M = MAPS[map], w = new World(M.boxes), out = [], ws = { readyState: 1, send: (x) => out.push(JSON.parse(x)) }, r = new Room('L', { mode: 'latih', map }, () => {}); clearInterval(r.timer); const go = (t) => { for (let i = 0; i < t * 60; i++) { r.last = performance.now() - 1000 / 60; r.loop(); } };
+    const p = r.join(ws, 'A', 'red'), T = r.team('red'); go(0.5);
+    ok(p.team === 'blue' && T.length === M.LATIHAN.T.length && T.every((q) => q.alive && q.s.ground), map + ': pemain di tim biru, semua sasaran berdiri di tanah', T.length + ' sasaran');
+    const y = p.s.y + 1.64, los = (q) => w.los(p.s.x, y, p.s.z, q.s.x, q.s.y + (q.s.crouch ? 0.9 : 1.3), q.s.z); ok(T.every((q) => los(q) !== !!q.bot.d.tembus), map + ': sasaran terbuka terlihat, yang di balik bahan tipis tidak', T.filter((q) => los(q) === !!q.bot.d.tembus).map((q) => q.name).join());
+    const kuat = T.filter((q) => q.bot.d.tembus).map((q) => { const o = [p.s.x, y, p.s.z], v = [q.s.x - o[0], q.s.y + (q.s.crouch ? 0.8 : 1.2) - y, q.s.z - o[2]], D = Math.hypot(...v), g = lintasan(w, WEAPONS.ss2, o, v.map((e) => e / D), D).find((e) => e.b >= D - 0.4); return g ? g.k : 0; }); ok(kuat.every((k) => k > 0.5), map + ': SS2 cukup kuat menembus pelindung sasaran', kuat.map((k) => k.toFixed(2)).join(' '));
+    const bidik = (q) => { const dx = q.s.x - p.s.x, dz = q.s.z - p.s.z, dy = q.s.y + (q.s.crouch ? 0.85 : 1.2) - y; p.yaw = Math.atan2(-dx, -dz); return { y: p.yaw, p: Math.atan2(dy, Math.hypot(dx, dz)) }; };
+    r.buy(p, 'spr3'); go(1.5); p.scope = true; p.btn = BTN.SCOPE; const x = T.find((q) => q.bot.d.tembus); let n = 0; while (x.alive && n < 30) { n++; p.s.vx = p.s.vz = 0; p.burst = 0; p.nextFire = 0; p.ammo.spr3 = [5, 5]; r.fire(p, { ...bidik(x), n, s: 1, z: 1, b: 0 }); go(0.05); }
+    ok(!x.alive && out.some((m) => m.t === 'hit' && m.tb) && out.some((m) => m.t === 's' && m.e?.some((e) => e.k === 'kill' && e.tb)), map + ': sasaran di balik bahan tipis bisa dilumpuhkan', n + ' tembakan');
+    ok(p.lat[0] === n && p.lat[1] > 0 && p.lat[2] === 1, map + ': tembakan, kena, dan lumpuh tercatat', p.lat.join('/')); go(2); ok(x.alive, map + ': sasaran berdiri lagi');
+    const a0 = T.filter((q) => q.bot.d.to).map((q) => [q.s.x, q.s.z]); let mx = [0, 0]; for (let i = 0; i < 40; i++) { go(0.25); T.filter((q) => q.bot.d.to).forEach((q, j) => (mx[j] = Math.max(mx[j], Math.hypot(q.s.x - a0[j][0], q.s.z - a0[j][1])))); } ok(mx.every((d) => d > 2.5), map + ': sasaran bergerak mondar-mandir', mx.map((d) => d.toFixed(1)).join(' / ') + ' m');
+    ok(p.hp === 100 && r.phase === 'live' && r.mode === 'latih', map + ': sasaran tidak membalas');
+    r.mulaiUji(p); go(3.1); p.nextFire = 0; p.ammo.spr3 = [5, 5]; r.fire(p, { ...bidik(T[0]), n: 99, b: 0 }); go(30); const u = out.filter((m) => m.t === 'uji'); ok(u.length === 1 && u[0].n[0] === 1 && !p.uji, map + ': uji 30 detik berakhir dan hasilnya dikirim', u[0]?.n.join('/'));
+    p.ammo.spr3 = [0, 5]; for (let i = 0; i < 3; i++) { p.ammo.spr3[0] = 0; r.reload(p); go(WEAPONS.spr3.reload + 0.2); } ok(p.ammo.spr3[0] === WEAPONS.spr3.mag && p.ammo.spr3[1] === WEAPONS.spr3.reserve, map + ': peluru cadangan tidak habis');
+    r.changeTeam(p, 'red'); ok(p.team === 'blue', map + ': tidak bisa pindah ke tim sasaran');
+  }
+}
+const part = process.argv[2]; if (part !== 'jaringan') tembusLatih(); if (part !== 'jaringan') await rules(); if (part !== 'aturan') await network(); // npm test -- aturan | jaringan
 console.log(bad ? `\n${bad} uji gagal` : '\nSemua uji lulus'); process.exit(bad ? 1 : 0);

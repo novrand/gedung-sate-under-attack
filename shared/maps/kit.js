@@ -53,5 +53,7 @@ export function kit() {
     inv(x - l / 2, y, z - w / 2, x + l / 2, y + h, z + w / 2, m); prop(t, x, y, z, r, o);
   };
   const hedge = (x0, z0, x1, z1, h = 0.95, y = 0) => { inv(x0, y, z0, x1, y + h, z1, 'grass'); props.push({ t: 'hedge', a: [x0, y, z0], b: [x1, y + h, z1] }); };
-  return { boxes, walls, props, lamps, box, inv, clip, wall, op, stairs, prop, solid, hedge, SIZE };
+  // papan kayu tegak bertiang; peluru senapan menembusnya
+  const papan = (x0, z0, x1, z1, y = 0, h = 1.9) => { const X = Math.abs(x1 - x0) > Math.abs(z1 - z0), e = 0.03; X ? box(x0, y, z0 - e, x1, y + h, z0 + e, 'wood') : box(x0 - e, y, z0, x0 + e, y + h, z1, 'wood'); for (const [x, z] of [[x0, z0], [x1, z1]]) box(x - 0.06, y, z - 0.06, x + 0.06, y + h + 0.1, z + 0.06, 'darkwood'); };
+  return { boxes, walls, props, lamps, box, inv, clip, wall, op, stairs, prop, solid, hedge, papan, SIZE };
 }

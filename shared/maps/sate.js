@@ -6,7 +6,7 @@ import { kit } from './kit.js';
 export const F1 = 1.2, F2 = 6.4, EAVE1 = 11, EAVE2 = 17.6;
 export const BAYS = Array.from({ length: 9 }, (_, i) => 14 + i * 4);
 
-const K = kit(), { box, inv, clip, wall, op, stairs, prop, solid, hedge } = K;
+const K = kit(), { box, inv, clip, wall, op, stairs, prop, solid, hedge, papan } = K;
 export const { boxes, walls, props, lamps } = K;
 
 // ───────────── TANAH ─────────────
@@ -173,6 +173,7 @@ solid('angkot', 24.4, L, 99, 1, { col: 0x1d5fa8 }); solid('maung', -26.4, L, 97,
 solid('crate', 33.4, L, 89); solid('crateS', 34.6, L, 89.2); solid('sand', 34, L, 108); solid('crate', -38.4, L, 79); solid('crateS', -38.2, L + 1.3, 79.1); solid('sand', -37, L, 101); solid('anoa', -39.5, L, 111, 0);
 for (const [x, z, h, b] of [[-14, 78, 9], [11.5, 78, 9.4], [-15, 112, 10, 1], [12, 112, 10.4, 1], [-34, 70, 9.6], [-42.6, 84, 10], [-33, 95, 10.6, 1], [-43, 104, 9.6], [31.4, 60, 9.4], [31.4, 71, 10], [32, 83, 9.2], [31, 95, 9.8], [43, 108, 10.4], [-32, 112, 9.4]]) pohon(x, z, h, b);
 for (const [x, z] of [[-20, 82], [-20, 98], [-20, 114.6], [17.4, 82], [17.4, 98], [17.4, 114.6], [-30.4, 88], [28.4, 88], [-50, 119], [52, 119], [-70, 119], [70, 119]]) lampu(x, z);
+papan(4.6, 96, 7, 96, L); papan(-9.4, 90.4, -7, 90.4, L); // papan kayu di halaman depan
 // Jl. Diponegoro
 solid('anoa', -52, L, 127, 0); solid('anoa', 58, L, 131, 0); solid('angkot', 40, L, 123.2, 0, { col: 0x2f7d3a }); solid('mpv', -34, L, 134.6, 0); solid('maung', 24, L, 133.6, 0); solid('angkot', -66, L, 134.4, 0, { col: 0xb5452b }); solid('mpv', 76, L, 123.4, 0);
 solid('sand', -16, L, 121.4); solid('sand', 15, L, 121.6); solid('jersey', -40, L, 124.4, 1); solid('jersey', 36, L, 130, 1); solid('jersey', -24, L, 128.6, 1); solid('sand', 70, L, 118.6); solid('sand', -62, L, 120.4); solid('cart', 47.4, L, 119.4); solid('bench', -57, L, 118.8);
@@ -211,6 +212,11 @@ export const SITES = {
 export const SPAWNS = {
   red: [[-6, 124], [-3, 126], [0, 124], [3, 126], [6, 124], [-8, 128], [8, 128], [-2, 129.5], [2, 129.5], [0, 127.5]].map(([x, z]) => [x, L, z, 0]),
   blue: [[-6, -101], [-3, -103], [0, -101], [3, -103], [6, -101], [-8, -105], [8, -105], [-2, -107], [2, -107], [0, -105]].map(([x, z]) => [x, 0, z, Math.PI]),
+};
+// tempat latihan: berdiri di start, sasaran {n nama, at letak, to ujung bolak-balik, lari, duck jongkok}
+export const LATIHAN = {
+  start: [0.5, L, 113, 0],
+  T: [{ n: 'Sasaran 10 m', at: [-3, L, 103.4] }, { n: 'Sasaran 20 m', at: [1, L, 93] }, { n: 'Sasaran jalan', at: [-6, L, 84.6], to: [2, 84.6] }, { n: 'Sasaran lari', at: [-9, L, 75], to: [8, 75], lari: 1 }, { n: 'Sasaran 55 m', at: [-1, L, 58] }, { n: 'Di balik papan', at: [5.8, L, 95.3], tembus: 1 }, { n: 'Di balik tanaman', at: [-8, L, 80.9], duck: 1, tembus: 1 }],
 };
 // titik respawn deathmatch
 export const DM_SPAWNS = [[0, -1.5, 66], [-45, -1.5, 60], [45, -1.5, 60], [54, 0, 38], [-55, 0, 41], [0, 0, 25], [-60, 0, -2], [60, 0, -14], [30, 0, -30], [-30, 0, -30], [0, 0, -54], [-50, 0, -50], [52, 0, -50], [0, F1, -34], [-44, F1, 0], [44, F1, 2], [-20, F2, 11], [20, F2, 11], [-42, F2, -11], [42, F2, -11], [0, F2, -9.4], [0, F1, 10.6],

@@ -4,7 +4,7 @@ import { BTN } from '/shared/physics.js';
 export const AKSI = [
   ['Gerak', [['maju', 'Maju', 'KeyW', 'ArrowUp'], ['mundur', 'Mundur', 'KeyS', 'ArrowDown'], ['kiri', 'Kiri', 'KeyA', 'ArrowLeft'], ['kanan', 'Kanan', 'KeyD', 'ArrowRight'], ['lompat', 'Lompat', 'Space'], ['jongkok', 'Jongkok', 'KeyC', 'ControlLeft'], ['senyap', 'Jalan senyap', 'ShiftLeft']]],
   ['Senjata', [['tembak', 'Tembak', 'Mouse0'], ['teropong', 'Teropong (SPR-3)', 'Mouse2'], ['isi', 'Isi peluru', 'KeyR'], ['w1', 'Senapan', 'Digit1', 'Numpad1'], ['w2', 'Pistol', 'Digit2', 'Numpad2'], ['w3', 'Pisau', 'Digit3', 'Numpad3'], ['w4', 'Granat', 'Digit4', 'Numpad4'], ['w5', 'Bom', 'Digit5', 'Numpad5'], ['lalu', 'Senjata terakhir', 'KeyQ'], ['jatuh', 'Jatuhkan senjata', 'KeyG']]],
-  ['Lainnya', [['pakai', 'Ambil / pasang / jinakkan', 'KeyE'], ['belanja', 'Belanja', 'KeyB'], ['radio', 'Radio tim', 'KeyZ'], ['skor', 'Papan skor', 'Tab'], ['obrol', 'Obrolan semua', 'Enter', 'KeyY'], ['obrolt', 'Obrolan tim', 'KeyT'], ['bantu', 'Petunjuk tombol', 'KeyH']]],
+  ['Lainnya', [['pakai', 'Ambil / pasang / jinakkan', 'KeyE'], ['belanja', 'Belanja', 'KeyB'], ['radio', 'Radio tim', 'KeyZ'], ['skor', 'Papan skor', 'Tab'], ['obrol', 'Obrolan semua', 'Enter', 'KeyY'], ['obrolt', 'Obrolan tim', 'KeyT'], ['bantu', 'Petunjuk tombol', 'KeyH'], ['uji', 'Uji 30 detik (latihan)', 'KeyU']]],
 ];
 export const GERAK = { maju: BTN.F, mundur: BTN.B, kiri: BTN.L, kanan: BTN.R, lompat: BTN.JUMP, jongkok: BTN.DUCK, senyap: BTN.WALK, pakai: BTN.USE };
 const semua = AKSI.flatMap((g) => g[1]), nama = new Map(semua.map((a) => [a[0], a[1]])), awal = Object.fromEntries(semua.map((a) => [a[0], a[2]]));

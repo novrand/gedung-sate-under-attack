@@ -2,6 +2,7 @@
 import { BTN, eyeY } from '../shared/physics.js';
 import { WEAPONS, recoil } from '../shared/weapons.js';
 import { RD } from '../shared/radio.js';
+import { lintasan } from '../shared/tembus.js';
 
 export const BOT_NAMES = ['Asep', 'Ujang', 'Dadang', 'Cecep', 'Entis', 'Kabayan', 'Jajang', 'Tatang', 'Deden', 'Nyi Iteung', 'Euis', 'Neng Geulis', 'Otong', 'Usep', 'Wawan', 'Yayat', 'Maman', 'Iis', 'Odah', 'Bi Imas', 'Agus', 'Dudung'];
 const LV = [ // mudah, normal, sulit
@@ -84,6 +85,8 @@ export class Bot {
       if (am && !p.reloadAt && t - p.lastShot > 1.6 && am[0] < w.mag * 0.55 && am[1] > 0) r.reload(p);
       if (t - p.lastShot > 2 && p.w !== p.best() && !p.act && w.type !== 'nade') r.setWeapon(p, p.best());
     }
+    // bot sulit: lawan baru saja berlindung di balik bahan tipis → tetap tembak ke sana
+    const l = this.last; if (!this.tgt && r.level === 2 && l && !l.snd && t - l.t < 0.8 && t > this.react && w.pen > 0.5 && !p.reloadAt && this.blind < t && this.tembus(w, l)) fire = true;
     // putar kepala dengan kecepatan terbatas
     if (wantYaw !== null && this.blind < t) { const dy = wrap(wantYaw - p.yaw), dp = wantPitch - p.pitch, sp = this.tgt ? lv.turn : 6, k = Math.min(1, sp * dt), mxs = (this.tgt ? lv.turn : 5) * dt; p.yaw = wrap(p.yaw + Math.max(-mxs, Math.min(mxs, dy * k * 1.6))); p.pitch += Math.max(-mxs, Math.min(mxs, dp * k * 1.6)); }
     // jaga jarak antar kawan
@@ -92,6 +95,10 @@ export class Bot {
     if (ml > 0.05) { mx /= ml; mz /= ml; const c = Math.cos(p.yaw), n = Math.sin(p.yaw), f = -mx * n - mz * c, rt = mx * c - mz * n; if (f > 0.38) btn |= BTN.F; if (f < -0.38) btn |= BTN.B; if (rt > 0.38) btn |= BTN.R; if (rt < -0.38) btn |= BTN.L; }
     r.drive(p, btn, dt); if (!p.alive) return;
     if (fire) { const am2 = p.ammo[p.w]; if (am2 && am2[0] === 0) r.reload(p); else if (r.fire(p)) { if (--this.burst <= 0) { this.burst = Math.round(R(...lv.burst)); this.pause = t + (w.semi ? R(0.1, 0.35) : R(0.2, 0.55)); } else if (w.semi) this.pause = t + R(0.03, 0.14); } }
+  }
+  tembus(w, l) {
+    const p = this.p, s = p.s, y = eyeY(s), dx = l.x - s.x, dy = l.y + 1.2 - y, dz = l.z - s.z, D = Math.hypot(dx, dy, dz) || 1; if (Math.abs(wrap(Math.atan2(-dx, -dz) - p.yaw)) > 0.06) return false;
+    return lintasan(this.r.world, w, [s.x, y, s.z], [dx / D, dy / D, dz / D], D + 1).some((g) => g.a > 0 && g.a < D && g.b >= D - 0.4 && g.k > 0.35);
   }
   // laporkan musuh lewat radio, secukupnya, dan hanya bila ada manusia di tim
   callout(t) { const r = this.r, k = this.p.team; r.spotted ||= {}; if (t - (r.spotted[k] ?? -99) < 14 || !r.team(k).some((q) => !q.bot)) return; r.spotted[k] = t; r.radio(this.p, RD.ENEMY); }
