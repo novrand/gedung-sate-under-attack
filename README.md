@@ -6,7 +6,7 @@ FPS multiplayer 5 lawan 5 di Gedung Sate, Bandung, dan Gedung Negara, Sumedang. 
 
 [![Gedung Sate Under Attack](docs/menu.jpg)](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4)
 
-Klik gambar di atas untuk mengunduh [video teaser](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4) (1 menit, 24 MB) yang menampilkan kedua tempat.
+Klik gambar di atas untuk mengunduh [video teaser](https://github.com/novrand/gedung-sate-under-attack/raw/main/teaser/teaser-gedung-sate-ringan.mp4) (1 menit, 24 MB) yang menampilkan kedua tempat, mode Gun Game, peluru yang menembus papan kayu, dan tempat latihan menembak.
 
 | | |
 |---|---|
