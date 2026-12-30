@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { modeId } from '../shared/mode.js';
 import { Room } from './room.js';
 import { LIST, mapId } from '../shared/maps/list.js';
 
@@ -57,7 +58,7 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
     if (p && p.ws !== ws) return; // sudah digantikan koneksi baru
     if (m.t === 'join' && !p) {
-      const name = String(m.name || '').replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 16) || 'Prajurit' + Math.floor(Math.random() * 900 + 100), mode = ['dm', 'latih'].includes(m.mode) ? m.mode : 'bomb'; const map = mapId(m.map); let id = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      const name = String(m.name || '').replace(/[<>\x00-\x1f]/g, '').trim().slice(0, 16) || 'Prajurit' + Math.floor(Math.random() * 900 + 100), mode = modeId(m.mode); const map = mapId(m.map); let id = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
       const hi = (back) => { ws.send(JSON.stringify({ t: 'hi', id: p.id, room: room.id, map: room.mapId, mode: room.mode, team: p.team, level: room.level, bots: room.fill, priv: !!room.priv, key: p.key, hold: HOLD, back })); if (p.alive) ws.send(JSON.stringify({ t: 'spawn', x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw })); room.dirty = true; };
       const cid = typeof m.cid === 'string' ? m.cid.slice(0, 40) : '';
       const q = m.key && rooms.get(id)?.byKey(m.key); // kembali ke tempat semula

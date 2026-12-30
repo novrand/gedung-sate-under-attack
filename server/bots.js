@@ -15,7 +15,7 @@ const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI)
 
 export class Bot {
   constructor(room, p) { this.r = room; this.p = p; this.reset(); }
-  reset() { this.path = null; this.goal = null; this.tgt = null; this.seen = 0; this.next = 0; this.last = null; this.stuck = 0; this.sx = 0; this.sz = 0; this.stT = 0; this.burst = 0; this.pause = 0; this.blind = 0; this.strafe = 1; this.stTime = 0; this.look = null; this.lookT = 0; this.wait = 0; this.ex = this.ey = 0; this.ne = 0; this.hold = 0; this.bought = false; this.way = []; this.naded = false; this.order = this.loot = null; this.lootN = 0; this.skip = new Set(); this.reply = 0; }
+  reset() { this.kejar = 0; this.path = null; this.goal = null; this.tgt = null; this.seen = 0; this.next = 0; this.last = null; this.stuck = 0; this.sx = 0; this.sz = 0; this.stT = 0; this.burst = 0; this.pause = 0; this.blind = 0; this.strafe = 1; this.stTime = 0; this.look = null; this.lookT = 0; this.wait = 0; this.ex = this.ey = 0; this.ne = 0; this.hold = 0; this.bought = false; this.way = []; this.naded = false; this.order = this.loot = null; this.lootN = 0; this.skip = new Set(); this.reply = 0; }
   get lv() { return LV[this.r.level]; }
   newRound(plan) {
     this.reset(); const p = this.p; this.plan = plan;
@@ -68,14 +68,17 @@ export class Bot {
       const ty = e.y + (this.aimHead || this.vis === 1 ? 1.6 : 1.15) * k, bi = Math.floor(Math.max(0, p.burst - Math.max(0, t - p.lastShot - (w.rate || 0) * 1.25) * 16)), rc = w.rise ? recoil(w, bi) : [0, 0], comp = r.level === 0 ? 0.4 : r.level === 1 ? 0.75 : 0.95;
       wantYaw = Math.atan2(-(e.x - s.x), -(e.z - s.z)) + this.ex - rc[0] * comp; wantPitch = Math.atan2(ty - eyeY(s), d) + this.ey - rc[1] * comp;
       const off = Math.hypot(wrap(wantYaw - p.yaw), wantPitch - p.pitch), tol = Math.max(0.018, Math.min(0.2, 0.42 / Math.max(1, d)));
-      if (w.type === 'melee' && p.inv[2]) r.setWeapon(p, p.best());
+      if (w.type === 'melee' && p.best() !== 'knife') r.setWeapon(p, p.best());
       if (w.scope && d > 12 && !p.reloadAt) btn |= BTN.SCOPE;
       if (am && am[0] === 0 && p.w === p.inv[1] && p.inv[2] && d < 18 && p.ammo[p.inv[2]][0] > 0) r.setWeapon(p, p.inv[2]);
-      if (t > this.react && off < tol && t > this.pause && !p.reloadAt) fire = true;
+      if (t > this.react && off < tol && t > this.pause && !p.reloadAt && (w.type !== 'melee' || d < 1.9)) fire = true;
       // gerak tempur
       if (t > this.stTime) { this.stTime = t + R(0.35, 1); this.strafe = d < 6 || Math.random() < 0.65 ? (Math.random() < 0.5 ? -1 : 1) : 0; this.duck = d > 14 && Math.random() < 0.25; }
-      const still = d > 9 && w.type !== 'smg' && w.type !== 'shotgun' && t > this.react - 0.1; const nx = (e.x - s.x) / (d || 1), nz = (e.z - s.z) / (d || 1);
+      const still = d > 9 && w.type !== 'melee' && w.type !== 'smg' && w.type !== 'shotgun' && t > this.react - 0.1; const nx = (e.x - s.x) / (d || 1), nz = (e.z - s.z) / (d || 1);
       if (!still) { mx = -nz * this.strafe; mz = nx * this.strafe; if (w.type === 'shotgun' && d > 7) { mx += nx * 1.4; mz += nz * 1.4; } }
+      if (w.type === 'melee') { // tinggal sangkur: kejar lewat jalan yang bisa dilalui, lalu terjang
+        if (d > 3.5 || Math.abs(e.y - s.y) > 1) { if (t > this.kejar) { this.kejar = t + 0.7; this.goTo(e.x, e.y, e.z, 0); } const m = this.follow(t, dt); if (m) { mx = m[0]; mz = m[1]; if (m[2]) btn |= BTN.JUMP; } else { mx = nx; mz = nz; } } else { mx = nx; mz = nz; }
+      }
       if (this.duck && still) btn |= BTN.DUCK;
       if (urgent && r.bomb.st === 'planted') { mx = mz = 0; }
     } else {
@@ -126,7 +129,7 @@ export class Bot {
   // menentukan tujuan; true → tahan tombol USE (tanam/jinakkan)
   objective(t) {
     const r = this.r, p = this.p, b = r.bomb; if (this.delay > 0) return false;
-    if (r.mode === 'dm') { if (!this.path) { const l = this.last && t - this.last.t < 8 ? [this.last.x, this.last.y, this.last.z] : pick(r.map.DM_SPAWNS); this.goTo(...l); } return false; }
+    if (r.mode === 'dm' || r.gg) { if (!this.path) { const l = this.last && t - this.last.t < 8 ? [this.last.x, this.last.y, this.last.z] : pick(r.map.DM_SPAWNS); this.goTo(...l); } return false; }
     if (r.phase !== 'live' && r.phase !== 'planted') return false;
     if (this.errand(t)) return false;
     if (p.team === 'red') {

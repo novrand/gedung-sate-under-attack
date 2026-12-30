@@ -1,5 +1,6 @@
 // Uji otomatis: npm test. Menjalankan server sendiri di port lain, tanpa browser.
 import { spawn } from 'node:child_process';
+import { TINGKAT } from '../shared/mode.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
@@ -49,6 +50,7 @@ async function network() {
       let kode = 0; c.ws.on('close', (k) => (kode = k)); const d = await new Client('Q').join({ room, key, mode: 'bomb' }); await wait(200); ok(d.id === id && kode === 4001 && d.ro?.length === 10, 'Koneksi kedua menggantikan yang lama, tidak menambah pemain', kode);
       const e = await new Client('Q').join({ room, key: 'ngawur', mode: 'bomb' }); ok(e.id !== id && !e.hi.back, 'Kunci yang salah masuk sebagai pemain baru'); e.send({ t: 'bye' }); d.send({ t: 'bye' });
     }
+    { const g = await new Client('Gg').join({ mode: 'gg', bots: false }); await wait(200); ok(g.hi.mode === 'gg' && g.snap.me.w === TINGKAT[0] && g.room !== a.room, 'Gun Game bisa dimainkan lewat jaringan'); const h = await new Client('Gh').join({ mode: 'gg' }); ok(h.room === g.room, 'Main cepat masuk ke ruang dengan mode yang sama'); g.send({ t: 'bye' }); h.send({ t: 'bye' }); }
     { // voting lewat jaringan
       const x = await new Client('X').join({ mode: 'dm', create: true, priv: true, cid: 'x1' }), y1 = await new Client('Y').join({ room: x.room, cid: 'y1' }), z1 = await new Client('Z').join({ room: x.room, cid: 'z1' }); let kode = 0; z1.ws.on('close', (k) => (kode = k));
       x.send({ t: 'vk', id: z1.id }); await wait(150); y1.send({ t: 'v', y: 1 }); await wait(300); ok(kode === 4003, 'Pemain dikeluarkan lewat voting', kode);
@@ -177,5 +179,23 @@ function pandanganVote() {
     const bot = new Room('B', { mode: 'dm' }, () => {}); clearInterval(bot.timer); const m = bot.join({ readyState: 1, send() {} }, 'A', 'blue'); bot.mulaiVote(m, bot.team('red')[0].id); ok(!bot.vote, 'Bot tidak bisa divoting');
   }
 }
-const part = process.argv[2]; if (part !== 'jaringan') pandanganVote(); if (part !== 'jaringan') tembusLatih(); if (part !== 'jaringan') await rules(); if (part !== 'aturan') await network(); // npm test -- aturan | jaringan
+// Gun Game: naik, turun, menang
+function gunGame() {
+  const ok2 = TINGKAT.slice(1).every((w, i) => w !== TINGKAT[i]), senapan = WLIST.filter((w) => WEAPONS[w].mag); ok(ok2 && senapan.every((w) => TINGKAT.includes(w)) && TINGKAT.at(-1) === 'knife' && TINGKAT.indexOf('knife') === TINGKAT.length - 1, 'Urutan memakai semua senjata api, tidak kembar berurutan, dan berakhir di sangkur', TINGKAT.length + ' tingkat');
+  const mk = (n, o = {}) => { const r = new Room('G', { mode: 'gg', bots: false, ...o }, () => {}); clearInterval(r.timer); const l = Array.from({ length: n }, (_, i) => r.join({ readyState: 1, out: [], send(x) { this.out.push(JSON.parse(x)); } }, 'P' + i, i % 2 ? 'red' : 'blue')); return { r, l, go: (t) => { for (let i = 0; i < t * 60; i++) { r.last = performance.now() - 1000 / 60; r.loop(); } } }; }, put = (p, x, z) => { p.s = newState(x, -1.5, z); p.prot = 0; };
+  const { r, l: [a, b, c, d], go } = mk(4), mati = (e, by, w) => { if (!e.alive) r.spawn(e); r.kill(e, by, w, false); }; go(0.1);
+  ok(a.w === TINGKAT[0] && a.inv[2] === null && !a.inv[4].length && a.armor === 100, 'Mulai dengan senjata tingkat pertama saja'); mati(b, a, a.w); ok(a.lv === 1 && a.w === TINGKAT[1] && a.ammo[a.w][0] === WEAPONS[a.w].mag && !a.has(TINGKAT[0]), 'Satu kill mengganti senjata dengan yang terisi penuh'); ok(!r.drops.length, 'Senjata tidak jatuh ke lantai');
+  mati(b, a, TINGKAT[0]); ok(a.lv === 1, 'Kill dengan senjata lama tidak dihitung'); c.lv = 3; r.spawn(c); mati(d, c, 'knife'); ok(c.lv === 4 && d.lv === 0, 'Tusukan menaikkan tingkat; korban di tingkat pertama tidak turun lagi'); b.lv = 5; mati(b, a, 'knife'); ok(b.lv === 4 && a.lv === 2, 'Korban tusukan turun satu tingkat');
+  r.buy(a, 'spr3'); r.dropHeld(a); r.setWeapon(a, 'spr3'); ok(a.w === TINGKAT[2] && !r.drops.length, 'Tidak bisa belanja, membuang, atau memilih senjata lain'); a.ammo[a.w] = [0, WEAPONS[a.w].reserve]; r.reload(a); go(4); ok(a.ammo[a.w][0] === WEAPONS[a.w].mag && a.ammo[a.w][1] === WEAPONS[a.w].reserve, 'Peluru cadangan tidak habis'); go(4); ok(b.alive && b.w === TINGKAT[4] && b.lv === 4, 'Muncul lagi di tingkat yang sama');
+  { // satu tembakan SG-1 mengenai dua musuh berdempetan
+    let k = 0; for (let n = 1; n < 60 && a.k !== k + 2; n++) { a.lv = TINGKAT.indexOf('sg1'); for (const p of [a, b, d]) r.spawn(p); put(a, 0, 60); put(b, -0.32, 53); put(d, 0.32, 53); b.hp = d.hp = 1; a.nextFire = 0; k = a.k; r.fire(a, { y: 0, p: -0.06, n: n * 7 }); } ok(a.k === k + 2 && a.lv === TINGKAT.indexOf('sg1') + 1, 'Dua korban dalam satu tembakan tetap naik satu tingkat', a.k - k + ' korban');
+  }
+  const e = r.join({ readyState: 1, out: [], send() {} }, 'Baru', 'red'); ok(e.lv === Math.min(a.lv, b.lv, c.lv, d.lv) && e.w === TINGKAT[e.lv], 'Pemain baru mulai dari tingkat terendah yang ada', 'tingkat ' + (e.lv + 1)); const lvb = b.lv; r.changeTeam(b, 'blue'); ok(b.lv === lvb, 'Pindah tim tidak mengubah tingkat');
+  go(0.1); r.dirty = true; go(0.05); const s = a.ws.out.filter((m) => m.ro).at(-1); ok(s.me.lv === a.lv && s.ro.find((p) => p[0] === c.id)[13] === c.lv + 1 && s.sc[1] === Math.max(...r.team('blue').map((p) => p.lv + 1)), 'Tingkat terkirim ke layar dan daftar pemain');
+  a.lv = TINGKAT.length - 2; r.spawn(a); mati(d, a, TINGKAT[a.lv]); ok(a.w === 'knife' && r.phase === 'live' && a.ws.out.some((m) => m.t === 'info' && /sangkur/.test(m.x)), 'Tingkat terakhir: tinggal sangkur, semua diberi tahu'); r.spawn(d); mati(d, a, 'knife'); a.ws.out.length = 0; go(0.1); const ov = a.ws.out.flatMap((m) => m.e || []).find((q) => q.p === 'over'); ok(r.phase === 'over' && ov?.who === a.id && ov.n === a.name, 'Tusukan terakhir memenangkan pertandingan');
+  const lv = c.lv; if (!d.alive) r.spawn(d); mati(d, c, 'knife'); ok(c.lv === lv, 'Setelah selesai tingkat tidak berubah'); go(14.2); ok(r.phase === 'live' && [...r.players.values()].every((p) => p.lv === 0 && p.w === TINGKAT[0]), 'Pertandingan berikutnya mulai dari awal');
+  c.lv = 2; a.lv = 2; c.lvAt = 1; a.lvAt = 2; r.until = r.time; a.ws.out.length = 0; go(0.1); ok(a.ws.out.flatMap((m) => m.e || []).find((q) => q.p === 'over')?.who === c.id, 'Waktu habis: yang lebih dulu mencapai tingkat tertinggi menang'); r.close();
+  for (const map of Object.keys(MAPS)) { const { r, go } = mk(1, { bots: true, map, level: 2 }); let n = 0; while (r.phase === 'live' && n++ < 700) { go(1); for (const p of r.players.values()) p.ws && (p.ws.out.length = 0); } ok(r.juara, map + ': bot bisa menamatkan Gun Game', Math.round(n / 60 * 10) / 10 + ' menit'); r.close(); }
+}
+const part = process.argv[2]; if (part !== 'jaringan') { pandanganVote(); gunGame(); } if (part !== 'jaringan') tembusLatih(); if (part !== 'jaringan') await rules(); if (part !== 'aturan') await network(); // npm test -- aturan | jaringan
 console.log(bad ? `\n${bad} uji gagal` : '\nSemua uji lulus'); process.exit(bad ? 1 : 0);

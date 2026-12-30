@@ -66,6 +66,7 @@ Letak dan ukuran luar bangunan di peta Sumedang diambil dari © [OpenStreetMap c
 |---|---|
 | Jinak Bom | Merah memasang bom di situs A atau B, Biru bertahan dan menjinakkan. Tim pertama yang meraih 8 ronde menang, tukar sisi setelah 7 ronde. |
 | Deathmatch | Hidup lagi setelah 3 detik, semua senjata gratis. Tim pertama yang meraih 60 poin menang, atau skor tertinggi setelah 10 menit. |
+| Gun Game | Setiap kill langsung mengganti senjatamu: dua putaran semua senjata api Pindad, lalu sangkur, total 15 tingkat. Yang pertama menusuk musuh di tingkat terakhir menang; bila 15 menit habis, tingkat tertinggi menang. Menusuk musuh kapan saja juga menaikkan tingkatmu dan menurunkan korban satu tingkat. Tidak ada belanja dan granat, peluru cadangan tidak habis, dan pemain yang baru masuk mulai dari tingkat terendah yang sedang dipakai. Urutannya bisa diubah di `shared/mode.js`. |
 | Latihan menembak | Tombolnya di bawah "Main sekarang". Tujuh sasaran diam, jongkok, dan bergerak yang tidak membalas; semua senjata gratis dan peluru tidak habis. Di layar tampil akurasi, kerusakan, dan jarak tiap tembakan. Tekan `U` untuk uji 30 detik; rekornya disimpan di browser. Ruangnya privat, teman bisa ikut lewat tautan undangan. |
 
 ### Menembus dinding
